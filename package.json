@@ -1,0 +1,10 @@
+{
+  "name": "nayara-leal-arquitetura",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix site ci",
+    "dev": "cd site && npm run build:free && npx --yes wrangler@4.175.0 pages dev out/pages --d1 DB=00000000-0000-0000-0000-000000000001 --compatibility-date=2026-12-10 --port 8790",
+    "dev:next": "npm --prefix site run dev",
+    "build:free": "npm --prefix site run build:free"
+  }
+}

@@ -1,5 +1,17 @@
 # Nayara Leal · Área do escritório
 
+## Abrir o site no Codespaces
+
+Na raiz do repositório, com Node.js 24, execute `npm run setup` no primeiro uso ou ao atualizar as dependências. Se já rodou `npm ci` em `site/`, pule essa etapa.
+
+Execute `npm run dev` na raiz e abra a porta **8790** em **PORTS**. Esse comando gera o site e inicia o Cloudflare Pages com Functions e D1 local. A primeira execução baixa o Wrangler. Para conferir a API, abra `/api/sombra?angulo=45` e procure o valor 2.7 em metros.
+
+Use Ctrl+C para parar. Depois de alterar os arquivos da versão estática, reinicie o comando para gerar as páginas novamente. Para testar o cadastro local, configure um ACTIVATION_CODE exclusivo de teste em `site/.dev.vars`. Não use o segredo de produção.
+
+Para a versão Next.js com MySQL, execute `npm run dev:next` na raiz ou `npm run dev` dentro de `site/`.
+
+## Painel publicado
+
 Acesse /area para administrar novos projetos e parceiros na web. O primeiro cadastro exige um código de ativação e fica bloqueado após a criação da conta. Defina em produção o segredo ACTIVATION_CODE com pelo menos 24 caracteres aleatórios exclusivos. Guarde-o em local seguro mesmo após a ativação, pois ele participa da verificação da senha. Não coloque o valor no Git, logs, arquivos públicos ou prévias. Use uma senha distinta. Sem o segredo o painel fica bloqueado. Ainda não há recuperação por e-mail.
 
 Vincule o D1 nayara-portfolio à variável DB somente em produção no Pages. As tabelas são inicializadas na primeira chamada. Faça uma nova implantação depois de configurar os vínculos. Publique com integração Git e Functions na pasta site/functions. O diretório de arquivos estáticos isolado não contém a API. Não compartilhe o D1 de produção com prévias de branches. Faça cópias de segurança do D1 antes de alterações estruturais.
