@@ -68,3 +68,23 @@ jobs:
           test -z "$(find out/pages -name 'teste-local-*.html')"
           npm run build:free
           npm run test:free
+  previa-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm run setup
+      - name: Conferir página e API pelo comando da raiz
+        run: |
+          npm run dev &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8790
+          curl -fsS --retry 40 --retry-connrefused --retry-delay 2 "$url/" -o "$RUNNER_TEMP/inicio.html"
+          grep -Fq 'Por onde entra o sol?' "$RUNNER_TEMP/inicio.html"
+          curl -fsS "$url/api/sombra?angulo=45" | jq -e '.metros == 2.7'
