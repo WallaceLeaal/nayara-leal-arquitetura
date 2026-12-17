@@ -1,8 +1,22 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Área da Nayara · Escritório</title><link rel="stylesheet" href="/style.css"><script defer src="/area.js"></script></head>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Área da Nayara · Escritório</title><link rel="stylesheet" href="/style.css"><script defer src="/area.js"></script></head>
 <body class="studio"><header class="header"><a href="/" class="brand"><span>Nayara Leal</span><small>Arquitetura e Interiores</small></a><a href="/">Ver site ↗</a></header>
 <main class="frame"><p id="notice" role="status"></p>
-<section id="access"><div><p class="label">Escritório • Acesso restrito</p><h1>Área da Nayara</h1>
-<form id="login"><label id="activation" hidden>Código de ativação do escritório<input name="code" type="password" autocomplete="off"></label><label>E-mail<input type="email" autocomplete="username" name="email" required></label><label>Senha<input type="password" autocomplete="current-password" name="password" required></label><button id="enter">Entrar no painel →</button></form></div><img src="/images/nayara.webp" alt="Nayara Leal"></section>
+<section id="access"><div><p class="label">Escritório • Acesso restrito</p><h1 id="access-title" tabindex="-1">Área da Nayara</h1>
+<form id="login" method="post"><label id="activation" hidden>Código de ativação do escritório<input name="code" type="password" autocomplete="off"></label><label>E-mail<input type="email" autocomplete="username" name="email" required></label><label>Senha<input type="password" autocomplete="current-password" name="password" required></label><button id="enter">Entrar no painel →</button></form>
+<button type="button" class="access-link" id="forgot" hidden>Esqueci minha senha</button>
+<form id="recover" method="post" hidden>
+  <p>Informe o e-mail cadastrado no escritório para receber um link de uso único.</p>
+  <label>E-mail de acesso<input type="email" name="address" autocomplete="email" maxlength="254" required></label>
+  <button>Enviar link de recuperação</button>
+</form>
+<form id="reset" method="post" hidden>
+  <p id="rules">Use de 14 a 128 caracteres. Ao salvar, você sairá de todos os dispositivos.</p>
+  <label>Nova senha<input type="password" name="newPassword" autocomplete="new-password" aria-describedby="rules" minlength="14" maxlength="128" required></label>
+  <label>Confirme a nova senha<input type="password" name="repeatPassword" autocomplete="new-password" minlength="14" maxlength="128" required></label>
+  <button>Salvar nova senha</button>
+</form>
+<button type="button" class="access-link" id="back-login" hidden>Voltar ao login</button>
+</div><img src="/images/nayara.webp" alt="Nayara Leal"></section>
 <section id="office" hidden><div class="bar"><h1>Escritório</h1><button id="exit">Sair</button></div>
 <div class="bar"><h2>Audiência</h2><select aria-label="Período" id="days"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select></div>
 <div id="numbers"></div><p>Visitas estimadas por aba a cada 30 minutos de inatividade. Cliques indicam abertura do link. Horário de Brasília.</p>

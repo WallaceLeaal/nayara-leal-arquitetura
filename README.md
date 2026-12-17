@@ -10,9 +10,64 @@ Use Ctrl+C para parar. Depois de alterar os arquivos da versão estática, reini
 
 Para a versão Next.js com MySQL, execute `npm run dev:next` na raiz ou `npm run dev` dentro de `site/`.
 
+## Recuperação de senha da área do escritório
+
+O fluxo atende apenas `/area` no Cloudflare Pages com D1. O administrador local do Next.js com MySQL mantém seu próprio login. Sem configuração de envio, o login continua disponível e o botão de recuperação fica oculto.
+
+### Revisão sem envio real
+
+Use Node.js 24 na raiz. Os testes da API usam SQLite em memória e simulam a entrega. Os testes de navegador exigem as dependências do site e Chromium.
+
+```bash
+node --test site/tests/recovery.test.mjs
+npm run setup
+(cd site && npx playwright install chromium)
+npm run build:free
+npm --prefix site run test:free
+```
+
+### Configuração por ambiente
+
+| Nome | Valor |
+| --- | --- |
+| `DB` | Vínculo D1, isolado por ambiente |
+| `ACTIVATION_CODE` | Segredo existente do ambiente. Preserve o valor usado na ativação |
+| `RESEND_API_KEY` | Segredo com permissão de envio, somente no servidor |
+| `RESEND_FROM` | E-mail simples. Para testes use `onboarding@resend.dev`. Em produção use remetente de domínio verificado |
+| `RESET_ORIGIN` | Origem pública HTTPS fixa de confiança, sem caminho nem barra final, como `https://escritorio.example.org` |
+
+No Codespaces, o segredo disponível para Node não é automaticamente um vínculo do Wrangler. Use `site/.dev.vars` local ignorado pelo Git com os quatro valores de texto acima, um por linha no formato `NOME=valor`. Não exponha a chave em comandos, prints ou logs. Para usar a chave já cadastrada, execute o bloco abaixo na raiz **somente no Codespaces de teste**, com a porta 8790 privada. Ele cria um arquivo novo com permissões restritas e recusa sobrescrever um arquivo existente.
+
+```bash
+node --input-type=module <<'NODE'
+import {writeFileSync} from "node:fs";
+import {randomBytes} from "node:crypto";
+const {RESEND_API_KEY,CODESPACE_NAME,GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}=process.env;
+if(!RESEND_API_KEY?.startsWith("re_") || !CODESPACE_NAME || !GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) throw Error("Confira o Codespace e o segredo.");
+const values = {
+  ACTIVATION_CODE:randomBytes(32).toString("hex"),
+  RESEND_API_KEY,
+  RESEND_FROM:"onboarding@resend.dev",
+  RESET_ORIGIN:"https://"+CODESPACE_NAME+"-8790."+GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN
+};
+writeFileSync("site/.dev.vars",Object.entries(values).map(([k,v])=>k+"="+JSON.stringify(v)).join("\n")+"\n",{flag:"wx",mode:0o600});
+NODE
+```
+
+Use esse bloco apenas para um D1 local novo. Se já tiver uma conta, mantenha o código de ativação original. Reinicie `npm run dev`. Abra `/area` pela porta 8790, ative a conta de teste com o e-mail da própria conta Resend e o código local e saia. Clique em **Esqueci minha senha**. Confira o destinatário e a origem do link. Use uma senha nova, verifique o aviso por e-mail e faça login novamente. Tente reutilizar o link original e confirme a rejeição. O Gmail do escritório só deve ser usado depois da aprovação do remetente. Desative o rastreamento de cliques no domínio de envio para preservar os links de acesso.
+
+Em produção configure os valores na área de variáveis e segredos do Pages, restritos a produção. Confira o e-mail do titular e o domínio antes de habilitar o envio. Não copie o arquivo local para a hospedagem. Faça novo deploy das Functions junto com o site. A inicialização cria apenas as tabelas adicionais `reset_links` e `reset_limits`, sem alterar os registros da conta. Para desativar a recuperação, remova a chave desse ambiente e reimplante.
+
+### Comportamento e limites
+
+- `POST /api/recuperar-senha` recebe `email` e retorna 202 sem confirmar cadastro ou entrega. O envio acontece em segundo plano. Consulte o painel do Resend se a mensagem não chegar. Não registre tokens.
+- Até 8 pedidos por IP em 10 minutos, no máximo um envio por minuto e três por hora para o escritório. Um novo pedido não invalida links anteriores ainda válidos.
+- O link contém 32 bytes aleatórios no fragmento da URL. A página remove o fragmento e mantém o token na memória até sair. Se recarregar, abra o link original novamente. O banco armazena somente o hash SHA-256 do token e os dados de validade.
+- `POST /api/redefinir-senha` recebe `token` e `password` de 14 a 128 caracteres. Validade de 15 minutos. Uma troca concluída invalida todos os links e sessões na mesma transação. Falha no aviso posterior não desfaz a alteração.
+
 ## Painel publicado
 
-Acesse /area para administrar novos projetos e parceiros na web. O primeiro cadastro exige um código de ativação e fica bloqueado após a criação da conta. Defina em produção o segredo ACTIVATION_CODE com pelo menos 24 caracteres aleatórios exclusivos. Guarde-o em local seguro mesmo após a ativação, pois ele participa da verificação da senha. Não coloque o valor no Git, logs, arquivos públicos ou prévias. Use uma senha distinta. Sem o segredo o painel fica bloqueado. Ainda não há recuperação por e-mail.
+Acesse /area para administrar novos projetos e parceiros na web. O primeiro cadastro exige um código de ativação e fica bloqueado após a criação da conta. Defina em produção o segredo ACTIVATION_CODE com pelo menos 24 caracteres aleatórios exclusivos. Guarde-o em local seguro mesmo após a ativação, pois ele participa da verificação da senha. Não coloque o valor no Git, logs, arquivos públicos ou prévias. Use uma senha distinta. Sem o segredo o painel fica bloqueado. A recuperação por e-mail é opcional e depende das configurações abaixo.
 
 Vincule o D1 nayara-portfolio à variável DB somente em produção no Pages. As tabelas são inicializadas na primeira chamada. Faça uma nova implantação depois de configurar os vínculos. Publique com integração Git e Functions na pasta site/functions. O diretório de arquivos estáticos isolado não contém a API. Não compartilhe o D1 de produção com prévias de branches. Faça cópias de segurança do D1 antes de alterações estruturais.
 
@@ -26,7 +81,7 @@ A versão estática fica em `site/free` e reutiliza o acervo e o CSS de `site/ap
 
 ## Cloudflare Pages
 
-Conecte apenas este repositório e selecione a branch `feature/hospedagem-gratuita`. Escolha o tipo de projeto sem framework, raiz `site`, comando `npm run build:free`, diretório de saída `out/pages` e Node 24. Não use o adaptador de servidor do Next.js. Defina SITE_URL com a origem HTTPS pública sem barra final para manter links canônicos consistentes após novos deploys. Na ausência dela, o gerador usa CF_PAGES_URL. Se nenhuma existir, a indexação fica desativada.
+Conecte apenas este repositório e selecione a branch `main`. Escolha o tipo de projeto sem framework, raiz `site`, comando `npm run build:free`, diretório de saída `out/pages` e Node 24. Não use o adaptador de servidor do Next.js. Defina SITE_URL com a origem HTTPS pública sem barra final para manter links canônicos consistentes após novos deploys. Na ausência dela, o gerador usa CF_PAGES_URL. Se nenhuma existir, a indexação fica desativada.
 
 Use `/admin/configuracoes` no aplicativo local autenticado para escolher os títulos, visibilidade, indexação e WhatsApp. Salve e envie as mudanças de `site/free/config.json` pela branch de publicação. A visibilidade atua na geração estática, sem apagar arquivos do histórico público. Nunca armazene fotos privadas neste repositório.
 

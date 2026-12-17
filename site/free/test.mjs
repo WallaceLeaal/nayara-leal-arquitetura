@@ -1,3 +1,4 @@
+import {testRecovery} from "./test-recovery.mjs";
 import {handle,code} from "./test-db.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
@@ -111,6 +112,7 @@ try {
   await page.locator("#login").waitFor();
   assert.equal(await api("painel"),401);
   console.log("OK painel, imagens, parceiros, cliques e sessão");
+  await testRecovery(page,url);
 } finally {
   await browser.close();
   server.close();

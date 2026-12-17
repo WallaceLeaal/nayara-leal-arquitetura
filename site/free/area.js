@@ -1,5 +1,63 @@
 const $=id=>document.getElementById(id);
-let data, selected;
+let data, selected, recoveryEnabled = false;
+function readResetToken() {
+  const prefix = "#redefinir=";
+  if (!location.hash.startsWith(prefix)) return null;
+  const value = location.hash.slice(prefix.length);
+  history.replaceState(null, "", location.pathname);
+  return value;
+}
+let resetToken = readResetToken();
+function openReset() {
+  signedOut();
+  if (!recoveryEnabled || !/^[0-9a-f]{64}$/.test(resetToken)) {
+    accessMode("login","Link inválido ou indisponível. Solicite um novo link.");
+  } else accessMode("reset");
+}
+window.addEventListener("hashchange",()=>{
+  resetToken = readResetToken();
+  if (resetToken !== null) openReset();
+});
+
+function accessMode(mode, message = "") {
+  const titles = {login:"Área da Nayara",recover:"Recuperar senha",reset:"Nova senha"};
+  if (mode !== "reset") resetToken = null;
+  for (const id of Object.keys(titles)) {
+    $(id).hidden = id !== mode;
+    if (id !== mode) $(id).reset();
+  }
+  $("forgot").hidden = !recoveryEnabled || mode !== "login";
+  $("back-login").hidden = mode === "login";
+  $("notice").textContent = message;
+  $("access-title").textContent = titles[mode];
+  $("access-title").focus();
+}
+$("forgot").onclick = () => {
+  const email = $("login").elements.email.value;
+  accessMode("recover");
+  $("recover").elements.address.value = email;
+  $("recover").elements.address.focus();
+};
+$("back-login").onclick = () => accessMode("login");
+$("recover").onsubmit = run(async () => {
+  await request("recuperar-senha",{email:$("recover").elements.address.value});
+  accessMode("login","Se o e-mail estiver cadastrado, você receberá um link válido por 15 minutos. Confira também o spam.");
+});
+$("reset").onsubmit = run(async () => {
+  const fields = $("reset").elements;
+  const password = fields.newPassword.value;
+  if (password !== fields.repeatPassword.value) {
+    fields.repeatPassword.focus();
+    throw Error("As senhas não coincidem.");
+  }
+  await request("redefinir-senha",{token:resetToken,password});
+  accessMode("login","Senha alterada. Entre com sua nova senha.");
+  $("login").elements.email.focus();
+});
+window.addEventListener("pagehide",()=>{
+  resetToken = null;
+  for (const form of ["login","recover","reset"]) $(form).reset();
+});
 function text(tag,value) {
   const node=document.createElement(tag);
   node.textContent=value;
@@ -138,11 +196,15 @@ window.addEventListener("pageshow",run(async()=>{
   signedOut();
   const state=await request("estado");
   if(!state.ready) throw Error("A ativação ainda depende da configuração da hospedagem.");
+  recoveryEnabled=!!state.recovery;
+  $("forgot").hidden=!recoveryEnabled;
   $("activation").hidden=state.active;
   $("login").elements.code.required=!state.active;
   $("login").elements.password.minLength=14;
   $("login").elements.password.autocomplete=state.active?"current-password":"new-password";
   $("enter").textContent=state.active?"Entrar no painel":"Criar acesso do escritório";
+  if (resetToken !== null) return openReset();
+  if ($("login").hidden) accessMode("login");
   if(!state.active) $("notice").textContent="Primeiro acesso. Escolha o e-mail e uma senha de 14 a 128 caracteres.";
   else await refresh().catch(e=>{if(!e.message.startsWith("Entre")) throw e});
 }));

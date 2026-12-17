@@ -1,4 +1,7 @@
+import {recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
+
 const ddl = [
+  ...recoverySchema,
   "CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, verifier TEXT)",
   "CREATE TABLE IF NOT EXISTS counts(day TEXT, kind TEXT, n INTEGER, PRIMARY KEY(day,kind))",
   "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER)",
@@ -23,7 +26,7 @@ async function derive(password,salt,pepper) {
 }
 const clean = (s,n)=>typeof s==="string"?s.trim().slice(0,n):"";
 const cookie = (token,age)=>"__Host-nayara="+token+"; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age="+age;
-export async function onRequest({request,env}) {
+export async function onRequest({request,env,waitUntil}) {
   try {
     const url=new URL(request.url);
     const route=url.pathname.slice(5);
@@ -59,7 +62,11 @@ export async function onRequest({request,env}) {
     const secret=env.ACTIVATION_CODE;
     const ready=typeof secret==="string" && secret.length>=24;
     const owner=ready && (!route.startsWith("foto/") || request.headers.has("Cookie")) ? await sql("SELECT * FROM owner WHERE id=1").first() : null;
-    if(route==="estado" && !post) return json({active:!!owner,ready});
+    if(route==="estado" && !post) return json({active:!!owner,ready,recovery:!!owner && !!recoveryOrigin(env)});
+    if(route==="recuperar-senha" || route==="redefinir-senha") {
+      if(!ready) return fail("Acesso do escritório ainda não configurado.",503);
+      return await recover({request,env,waitUntil,route,owner,sql,now,hash,derive,json,fail,cookie});
+    }
     const token=request.headers.get("Cookie")?.match(/(?:^|; *)__Host-nayara=([0-9a-f-]{72})(?:;|$)/)?.[1];
     const key=owner && token ? await hash(token+secret+owner.email) : "";
     const admin=!!key && !!await sql("SELECT 1 FROM sessions WHERE token=? AND expires>?",key,now).first();
@@ -89,8 +96,9 @@ export async function onRequest({request,env}) {
       for(let i=0;i<64;i++) diff|=candidate.charCodeAt(i)^expected.charCodeAt(i);
       if(diff || clean(email,254).toLowerCase()!==owner.email) return fail("Confira o e-mail e a senha.",401);
       const id=crypto.randomUUID()+crypto.randomUUID();
-      await db.batch([sql("DELETE FROM attempts WHERE bucket<?",bucket),sql("DELETE FROM sessions WHERE expires<=?",now),
-        sql("INSERT INTO sessions VALUES(?,?)",await hash(id+secret+owner.email),now+28800)]);
+      const login=await db.batch([sql("DELETE FROM attempts WHERE bucket<?",bucket),sql("DELETE FROM sessions WHERE expires<=?",now),
+        sql("INSERT INTO sessions SELECT ?,? FROM owner WHERE id=1 AND salt=?",await hash(id+secret+owner.email),now+28800,owner.salt)]);
+      if(!login[2].meta.changes) return fail("Entre novamente.",401);
       return json(true,200,cookie(id,28800));
     }
     if(!admin) return fail("Entre para acessar o painel.",401);

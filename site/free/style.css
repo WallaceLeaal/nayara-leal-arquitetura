@@ -67,3 +67,8 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 }
 @media(min-width:641px) and (max-width:900px){.header{flex-wrap:wrap}}
 @media(max-width:390px){.categories{font-size:.69rem}.header .brand small{letter-spacing:.07em}}
+
+.studio .access-link{background:transparent;color:var(--wine);text-decoration:underline;text-underline-offset:.25em;padding:.75rem 0}
+.studio #access :is(input,button):focus-visible{outline:3px solid var(--wine);outline-offset:4px}
+.studio #notice:not(:empty){max-width:65ch;padding:1rem;border-left:3px solid var(--wine);margin-bottom:1.25rem}
+.studio #access form{grid-template-columns:minmax(0,1fr)}
