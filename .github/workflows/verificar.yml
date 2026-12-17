@@ -1,0 +1,70 @@
+name: Verificações
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: nayara_ci
+          MYSQL_USER: nayara
+          MYSQL_PASSWORD: temporary-ci-only
+          MYSQL_ROOT_PASSWORD: temporary-ci-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      MYSQL_DATABASE: nayara_ci
+      MYSQL_USER: nayara
+      MYSQL_PASSWORD: temporary-ci-only
+      ADMIN_EMAIL: teste@example.org
+      ADMIN_ORIGIN: http://127.0.0.1:3000
+      ADMIN_TEST_BROWSER: chromium
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - working-directory: site
+        run: |
+          npm ci
+          npm run lint
+          npm exec -- next typegen
+          npm run typecheck
+          npm test
+          npm run db:migrate
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Testar produção local com MySQL descartável
+        working-directory: site
+        run: |
+          export ADMIN_TEST_PASSWORD="$(openssl rand -hex 24)"
+          export ADMIN_TEST_EMAIL="$ADMIN_EMAIL" ADMIN_TEST_ORIGIN="$ADMIN_ORIGIN"
+          ADMIN_PASSWORD_HASH="$(printf '%s' "$ADMIN_TEST_PASSWORD" | node db/admin-hash.mjs)"
+          export ADMIN_PASSWORD_HASH
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 "$ADMIN_ORIGIN" >/dev/null
+          npm run test:e2e
+          node tests/galeria-ci.mjs
+          node tests/carga-local.mjs
+      - name: Validar versão estática e exportação dos projetos publicados
+        working-directory: site
+        env:
+          SITE_URL: https://teste.example.org
+        run: |
+          npm run export:free
+          test -f out/pages/portfolio/exemplo-13.html
+          test -z "$(find out/pages -name 'teste-local-*.html')"
+          npm run build:free
+          npm run test:free
