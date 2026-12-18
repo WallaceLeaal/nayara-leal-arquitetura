@@ -1,7 +1,9 @@
 const $=id=>document.getElementById(id);
 let data, selected, recoveryEnabled = false;
+let inviting=false;
 function readResetToken() {
-  const prefix = "#redefinir=";
+  inviting=location.hash.startsWith("#convite=");
+  const prefix = inviting ? "#convite=" : "#redefinir=";
   if (!location.hash.startsWith(prefix)) return null;
   const value = location.hash.slice(prefix.length);
   history.replaceState(null, "", location.pathname);
@@ -10,7 +12,7 @@ function readResetToken() {
 let resetToken = readResetToken();
 function openReset() {
   signedOut();
-  if (!recoveryEnabled || !/^[0-9a-f]{64}$/.test(resetToken)) {
+  if ((!inviting && !recoveryEnabled) || !/^[0-9a-f]{64}$/.test(resetToken)) {
     accessMode("login","Link inválido ou indisponível. Solicite um novo link.");
   } else accessMode("reset");
 }
@@ -20,7 +22,9 @@ window.addEventListener("hashchange",()=>{
 });
 
 function accessMode(mode, message = "") {
-  const titles = {login:"Área da Nayara",recover:"Recuperar senha",reset:"Nova senha"};
+  const titles = {login:"Área da Nayara",recover:"Recuperar senha",reset:inviting?"Ativar meu acesso":"Nova senha"};
+  $("rules").textContent=inviting?"Crie uma senha de 14 a 128 caracteres para sua conta.":"Use de 14 a 128 caracteres. Ao salvar, você sairá de todos os dispositivos.";
+  $("reset").querySelector("button").textContent=inviting?"Ativar minha conta":"Salvar nova senha";
   if (mode !== "reset") resetToken = null;
   for (const id of Object.keys(titles)) {
     $(id).hidden = id !== mode;
@@ -50,8 +54,8 @@ $("reset").onsubmit = run(async () => {
     fields.repeatPassword.focus();
     throw Error("As senhas não coincidem.");
   }
-  await request("redefinir-senha",{token:resetToken,password});
-  accessMode("login","Senha alterada. Entre com sua nova senha.");
+  await request(inviting?"aceitar-convite":"redefinir-senha",{token:resetToken,password});
+  accessMode("login",inviting?"Acesso ativado. Entre com o e-mail convidado e sua senha.":"Senha alterada. Entre com sua nova senha.");
   $("login").elements.email.focus();
 });
 window.addEventListener("pagehide",()=>{
@@ -68,9 +72,13 @@ function signedOut() {
   $("office").hidden=true;
   data=null;
   selected=null;
+  $("team").open=false;
+  $("team").hidden=true;
+  $("identity").textContent="";
+  $("invite").reset();
   $("entry").reset();
   $("upload").reset();
-  for(const id of ["numbers","daily","items","pictures"]) $(id).replaceChildren();
+  for(const id of ["numbers","daily","items","pictures","members","events"]) $(id).replaceChildren();
 }
 async function request(route,body) {
   const options=body ? {method:"POST",body:body instanceof Blob?body:JSON.stringify(body)}:{};
@@ -112,11 +120,11 @@ function edit(id){
   form.reset();
   $("upload").reset();
   for(const key of ["kind","title","detail","link"]) if(selected) form.elements[key].value=selected[key];
-  form.elements.kind.disabled=!!selected;
+  form.elements.kind.disabled=!!selected || data.actor.role==="editor";
   $("save").textContent=selected?"Salvar alterações":"Salvar rascunho";
   $("media").hidden=selected?.kind!=="projeto";
   $("upload").hidden=!!selected?.published;
-  $("publish").hidden=!selected;
+  $("publish").hidden=!selected || data.actor.role==="editor";
   $("publish").textContent=selected?.published?"Voltar a rascunho":"Publicar no site";
   $("pictures").replaceChildren();
   for(const f of data.photos.filter(f=>f.entry===id)){
@@ -124,7 +132,7 @@ function edit(id){
     img.src="/api/foto/"+f.id;
     img.alt=f.alt;
     $("pictures").append(img,text("p",f.alt));
-    if(!selected.published){
+    if(!selected.published && data.actor.role!=="editor"){
       const b=text("button","Remover foto");
       b.onclick=run(async()=>{if(confirm("Excluir esta foto do rascunho?")){await request("remover-foto",{id:f.id});await refresh(id)}});
       $("pictures").append(b);
@@ -135,6 +143,12 @@ async function refresh(id){
   data=await request("painel");
   $("access").hidden=true;
   $("office").hidden=false;
+  const editor=data.actor.role==="editor";
+  $("identity").textContent=data.actor.name+" · "+roles[data.actor.role];
+  $("audience").hidden=editor;
+  $("content-heading").textContent=editor?"Rascunhos de projetos":"Projetos e parceiros";
+  $("add").textContent=editor?"+ Novo rascunho":"+ Novo cadastro";
+  renderTeam();
   metrics();
   $("items").replaceChildren();
   for(const e of data.entries){
@@ -147,12 +161,6 @@ async function refresh(id){
 }
 $("login").onsubmit=run(async()=>{
   const credentials=Object.fromEntries(new FormData($("login")));
-  if(!$("activation").hidden) {
-    await request("ativar",credentials);
-    $("activation").hidden=true;
-    $("login").elements.code.required=false;
-    $("enter").textContent="Entrar no painel";
-  }
   await request("login",{email:credentials.email,password:credentials.password});
   $("login").reset();
   await refresh();
@@ -162,7 +170,7 @@ $("exit").onclick=run(async()=>{await request("sair",{});signedOut()});
 $("add").onclick=()=>{edit();$("entry").elements.title.focus()};
 $("entry").onsubmit=run(async()=>{
   const fields=Object.fromEntries(new FormData($("entry")));
-  const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||fields.kind});
+  const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||$("entry").elements.kind.value});
   await refresh(result.id||selected?.id);
   $("notice").textContent="Cadastro salvo.";
 });
@@ -198,13 +206,52 @@ window.addEventListener("pageshow",run(async()=>{
   if(!state.ready) throw Error("A ativação ainda depende da configuração da hospedagem.");
   recoveryEnabled=!!state.recovery;
   $("forgot").hidden=!recoveryEnabled;
-  $("activation").hidden=state.active;
-  $("login").elements.code.required=!state.active;
   $("login").elements.password.minLength=14;
-  $("login").elements.password.autocomplete=state.active?"current-password":"new-password";
-  $("enter").textContent=state.active?"Entrar no painel":"Criar acesso do escritório";
   if (resetToken !== null) return openReset();
   if ($("login").hidden) accessMode("login");
-  if(!state.active) $("notice").textContent="Primeiro acesso. Escolha o e-mail e uma senha de 14 a 128 caracteres.";
-  else await refresh().catch(e=>{if(!e.message.startsWith("Entre")) throw e});
+  await refresh().catch(e=>{if(!e.message.startsWith("Entre")) throw e});
 }));
+
+const roles={owner:"Administrador",architect:"Arquiteta",editor:"Colaborador"};
+function renderTeam(){
+  $("team").hidden=data.actor.role!=="owner";
+  $("members").replaceChildren();
+  $("events").replaceChildren();
+  if($("team").hidden) return;
+  if(!data.team.length) $("members").append(text("p","Nenhum convite enviado."));
+  for(const member of data.team){
+    const row=document.createElement("div");
+    row.className="bar";
+    row.append(text("span",[member.name,member.email,roles[member.role],member.status].join(" · ")));
+    const active=["Pendente","Ativo"].includes(member.status);
+    const button=text("button",active?(member.status==="Ativo"?"Desativar":"Cancelar convite"):"Preparar novo convite");
+    button.onclick=run(async()=>{
+      if(!active){
+        const fields=$("invite").elements;
+        fields.namedItem("name").value=member.name;
+        fields.address.value=member.email;
+        fields.role.value=member.role;
+        fields.address.focus();
+        return;
+      }
+      if(!confirm("Revogar o acesso de "+member.email+" e encerrar as sessões desta conta?")) return;
+      await request("desativar",{email:member.email});
+      await refresh();
+      $("notice").textContent="Acesso revogado.";
+    });
+    row.append(button);
+    $("members").append(row);
+  }
+  for(const event of data.events){
+    const when=new Date(event.at*1000).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+    $("events").append(text("li",[when,event.action,event.target].join(" · ")));
+  }
+}
+$("invite").onsubmit=run(async()=>{
+  const {name,address,role}=Object.fromEntries(new FormData($("invite")));
+  if(!confirm("Enviar convite para "+address+" com o perfil "+roles[role]+"?")) return;
+  await request("convidar",{name,email:address,role});
+  $("invite").reset();
+  await refresh();
+  $("notice").textContent="Convite enviado. Validade de 24 horas.";
+});

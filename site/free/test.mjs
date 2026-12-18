@@ -1,4 +1,5 @@
 import {testRecovery} from "./test-recovery.mjs";
+import {firstLogin} from "./test-team.mjs";
 import {handle,code} from "./test-db.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
@@ -66,15 +67,7 @@ try {
   page.setDefaultTimeout(5000);
   const go=async id=>page.locator(id).click();
   const api=(route,body)=>page.evaluate(async ([r,b])=>(await fetch("/api/"+r,b?{method:"POST",body:JSON.stringify(b)}:{})).status,[route,body]);
-  await page.goto(url+"/area");
-  await page.locator("#activation").waitFor();
-  assert.equal(await api("painel"),401);
-  assert.equal(await api("ativar",{code:"wrong",password:crypto.randomUUID()}),403);
-  await page.fill("[name=code]",code);
-  await page.fill("[name=email]","admin@example.org");
-  await page.fill("[name=password]",crypto.randomUUID());
-  await go("#enter");
-  await page.locator("#office").waitFor().catch(async e=>{console.log(await page.locator("#notice").textContent());throw e});
+  await firstLogin(page,url);
   assert.equal(await api("ativar",{code,password:crypto.randomUUID()}),403);
   await page.fill("[name=title]","Casa teste");
   await go("#save");

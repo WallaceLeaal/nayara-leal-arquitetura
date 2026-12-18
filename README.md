@@ -6,11 +6,28 @@ Na raiz do repositório, com Node.js 24, execute `npm run setup` no primeiro uso
 
 Execute `npm run dev` na raiz e abra a porta **8790** em **PORTS**. Esse comando gera o site e inicia o Cloudflare Pages com Functions e D1 local. A primeira execução baixa o Wrangler. Para conferir a API, abra `/api/sombra?angulo=45` e procure o valor 2.7 em metros.
 
-Use Ctrl+C para parar. Depois de alterar os arquivos da versão estática, reinicie o comando para gerar as páginas novamente. Para testar o cadastro local, configure um ACTIVATION_CODE exclusivo de teste em `site/.dev.vars`. Não use o segredo de produção.
+Use Ctrl+C para parar. Depois de alterar os arquivos da versão estática, reinicie o comando para gerar as páginas novamente. Para o primeiro acesso local, siga as instruções de e-mail abaixo. Não use o segredo de produção.
 
 Para a versão Next.js com MySQL, execute `npm run dev:next` na raiz ou `npm run dev` dentro de `site/`.
 
-## Recuperação de senha da área do escritório
+## Acesso fechado e recuperação de senha
+
+### Primeiro acesso do administrador
+
+1. Configure o D1 e as variáveis da tabela abaixo antes de iniciar o ambiente. Confira a grafia de `OFFICE_OWNER_EMAIL` com cuidado. Quem controla essa caixa postal poderá administrar a equipe.
+2. Abra `/area` no endereço definido em `RESET_ORIGIN`. Clique em **Esqueci minha senha** e informe o e-mail configurado. Nenhuma senha é gerada pelo desenvolvedor.
+3. Abra a mensagem do escritório em até 15 minutos, confira o domínio, siga o link e digite a nova senha duas vezes. Volte ao login e entre.
+4. Se o D1 já tinha uma conta na tabela `owner`, essa conta tem prioridade. Preserve o segredo original. As sessões antigas exigem novo login. Mudar a variável depois da criação não transfere a administração. Se o endereço estiver errado, suspenda o envio e revise o banco antes de prosseguir.
+
+### Convidar e remover pessoas
+
+1. No painel, expanda **Gerenciar acessos**. Preencha nome e e-mail e escolha o perfil. Somente o administrador vê a equipe e pode criar ou revogar convites.
+2. **Arquiteta** administra projetos e parceiros, publica e consulta métricas. **Colaborador** vê e edita todos os rascunhos de projetos e envia fotos. Não altera conteúdo publicado, remove fotos, publica, gerencia parceiros nem consulta métricas.
+3. Clique em **Enviar convite** e confira os dados antes de confirmar. O destinatário recebe um link de uso único válido por 24 horas. A conta pendente não pode usar recuperação para contornar o convite.
+4. A pessoa abre o link, define a própria senha e entra com o e-mail convidado. O perfil é decidido pelo servidor.
+5. Para interromper o acesso, clique em **Cancelar convite** ou **Desativar** e confirme. A desativação invalida sessões, senha e links daquela pessoa. Os projetos permanecem. Para trocar de perfil, desative e use **Preparar novo convite**. Confira o perfil e envie de novo.
+6. A lista mostra os últimos 20 eventos de convite, ativação e desativação em horário de Brasília. Não registra edições de conteúdo.
+
 
 O fluxo atende apenas `/area` no Cloudflare Pages com D1. O administrador local do Next.js com MySQL mantém seu próprio login. Sem configuração de envio, o login continua disponível e o botão de recuperação fica oculto.
 
@@ -31,12 +48,13 @@ npm --prefix site run test:free
 | Nome | Valor |
 | --- | --- |
 | `DB` | Vínculo D1, isolado por ambiente |
+| `OFFICE_OWNER_EMAIL` | E-mail privado do administrador inicial, definido somente no servidor |
 | `ACTIVATION_CODE` | Segredo existente do ambiente. Preserve o valor usado na ativação |
 | `RESEND_API_KEY` | Segredo com permissão de envio, somente no servidor |
 | `RESEND_FROM` | E-mail simples. Para testes use `onboarding@resend.dev`. Em produção use remetente de domínio verificado |
 | `RESET_ORIGIN` | Origem pública HTTPS fixa de confiança, sem caminho nem barra final, como `https://escritorio.example.org` |
 
-No Codespaces, o segredo disponível para Node não é automaticamente um vínculo do Wrangler. Use `site/.dev.vars` local ignorado pelo Git com os quatro valores de texto acima, um por linha no formato `NOME=valor`. Não exponha a chave em comandos, prints ou logs. Para usar a chave já cadastrada, execute o bloco abaixo na raiz **somente no Codespaces de teste**, com a porta 8790 privada. Ele cria um arquivo novo com permissões restritas e recusa sobrescrever um arquivo existente.
+No Codespaces, o segredo disponível para Node não é automaticamente um vínculo do Wrangler. Use `site/.dev.vars` local ignorado pelo Git com os cinco valores de texto acima, um por linha no formato `NOME=valor`. Não exponha a chave em comandos, prints ou logs. Para usar a chave já cadastrada, execute o bloco abaixo na raiz **somente no Codespaces de teste**, com a porta 8790 privada. Substitua `substitua@example.org` pelo e-mail da conta Resend antes de executar. Ele cria um arquivo novo com permissões restritas e recusa sobrescrever um arquivo existente.
 
 ```bash
 node --input-type=module <<'NODE'
@@ -45,6 +63,7 @@ import {randomBytes} from "node:crypto";
 const {RESEND_API_KEY,CODESPACE_NAME,GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}=process.env;
 if(!RESEND_API_KEY?.startsWith("re_") || !CODESPACE_NAME || !GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) throw Error("Confira o Codespace e o segredo.");
 const values = {
+  OFFICE_OWNER_EMAIL:"substitua@example.org",
   ACTIVATION_CODE:randomBytes(32).toString("hex"),
   RESEND_API_KEY,
   RESEND_FROM:"onboarding@resend.dev",
@@ -54,20 +73,20 @@ writeFileSync("site/.dev.vars",Object.entries(values).map(([k,v])=>k+"="+JSON.st
 NODE
 ```
 
-Use esse bloco apenas para um D1 local novo. Se já tiver uma conta, mantenha o código de ativação original. Reinicie `npm run dev`. Abra `/area` pela porta 8790, ative a conta de teste com o e-mail da própria conta Resend e o código local e saia. Clique em **Esqueci minha senha**. Confira o destinatário e a origem do link. Use uma senha nova, verifique o aviso por e-mail e faça login novamente. Tente reutilizar o link original e confirme a rejeição. O Gmail do escritório só deve ser usado depois da aprovação do remetente. Desative o rastreamento de cliques no domínio de envio para preservar os links de acesso.
+Use esse bloco apenas para um D1 local novo. Se já tiver uma conta, mantenha o código de ativação original. Reinicie `npm run dev`. Abra `/area` pela porta 8790, clique em **Esqueci minha senha** e defina a primeira senha pelo e-mail. Entre e saia. Clique em **Esqueci minha senha**. Confira o destinatário e a origem do link. Use uma senha nova, verifique o aviso por e-mail e faça login novamente. Tente reutilizar o link original e confirme a rejeição. O Gmail do escritório só deve ser usado depois da aprovação do remetente. Desative o rastreamento de cliques no domínio de envio para preservar os links de acesso.
 
-Em produção configure os valores na área de variáveis e segredos do Pages, restritos a produção. Confira o e-mail do titular e o domínio antes de habilitar o envio. Não copie o arquivo local para a hospedagem. Faça novo deploy das Functions junto com o site. A inicialização cria apenas as tabelas adicionais `reset_links` e `reset_limits`, sem alterar os registros da conta. Para desativar a recuperação, remova a chave desse ambiente e reimplante.
+Em produção configure os valores na área de variáveis e segredos do Pages, restritos a produção. Confira o e-mail do titular e o domínio antes de habilitar o envio. Não copie o arquivo local para a hospedagem. Faça novo deploy das Functions junto com o site. A inicialização cria as tabelas de contas, sessões, eventos e recuperação. A tabela antiga é mantida. Para desativar a recuperação, remova a chave desse ambiente e reimplante.
 
 ### Comportamento e limites
 
 - `POST /api/recuperar-senha` recebe `email` e retorna 202 sem confirmar cadastro ou entrega. O envio acontece em segundo plano. Consulte o painel do Resend se a mensagem não chegar. Não registre tokens.
-- Até 8 pedidos por IP em 10 minutos, no máximo um envio por minuto e três por hora para o escritório. Um novo pedido não invalida links anteriores ainda válidos.
+- Até 8 pedidos por IP em 10 minutos, no máximo um envio por minuto e três por hora por conta. Um novo pedido não invalida links anteriores ainda válidos.
 - O link contém 32 bytes aleatórios no fragmento da URL. A página remove o fragmento e mantém o token na memória até sair. Se recarregar, abra o link original novamente. O banco armazena somente o hash SHA-256 do token e os dados de validade.
-- `POST /api/redefinir-senha` recebe `token` e `password` de 14 a 128 caracteres. Validade de 15 minutos. Uma troca concluída invalida todos os links e sessões na mesma transação. Falha no aviso posterior não desfaz a alteração.
+- `POST /api/redefinir-senha` recebe `token` e `password` de 14 a 128 caracteres. Validade de 15 minutos. Uma troca concluída invalida os links e sessões da conta afetada na mesma transação. Falha no aviso posterior não desfaz a alteração.
 
 ## Painel publicado
 
-Acesse /area para administrar novos projetos e parceiros na web. O primeiro cadastro exige um código de ativação e fica bloqueado após a criação da conta. Defina em produção o segredo ACTIVATION_CODE com pelo menos 24 caracteres aleatórios exclusivos. Guarde-o em local seguro mesmo após a ativação, pois ele participa da verificação da senha. Não coloque o valor no Git, logs, arquivos públicos ou prévias. Use uma senha distinta. Sem o segredo o painel fica bloqueado. A recuperação por e-mail é opcional e depende das configurações abaixo.
+Acesse /area para administrar novos projetos e parceiros na web. Não há cadastro público. Defina em produção o segredo ACTIVATION_CODE com pelo menos 24 caracteres aleatórios exclusivos. Guarde-o em local seguro mesmo após a ativação, pois ele participa da verificação da senha. Não coloque o valor no Git, logs, arquivos públicos ou prévias. Use uma senha distinta. Sem o segredo o painel fica bloqueado. O primeiro acesso em banco novo, convites e recuperação exigem envio configurado.
 
 Vincule o D1 nayara-portfolio à variável DB somente em produção no Pages. As tabelas são inicializadas na primeira chamada. Faça uma nova implantação depois de configurar os vínculos. Publique com integração Git e Functions na pasta site/functions. O diretório de arquivos estáticos isolado não contém a API. Não compartilhe o D1 de produção com prévias de branches. Faça cópias de segurança do D1 antes de alterações estruturais.
 

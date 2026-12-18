@@ -1,11 +1,11 @@
-import {recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
+import {ensureOwner, normalize, teamAction, teamSchema} from "../../lib/team.mjs";
+import {allow, recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
 
 const ddl = [
   ...recoverySchema,
   "CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, verifier TEXT)",
   "CREATE TABLE IF NOT EXISTS counts(day TEXT, kind TEXT, n INTEGER, PRIMARY KEY(day,kind))",
-  "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER)",
-  "CREATE TABLE IF NOT EXISTS attempts(bucket INTEGER PRIMARY KEY,n INTEGER)",
+  ...teamSchema,
   "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
   "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)"
@@ -36,7 +36,8 @@ export async function onRequest({request,env,waitUntil}) {
     const db=env.DB;
     if(!db) return fail("Banco ainda não conectado.",503);
     if(!initialized) {
-      for (const statement of ddl) await db.prepare(statement).run();
+      await db.batch(ddl.map(statement=>db.prepare(statement)));
+      await ensureOwner((q,...args)=>db.prepare(q).bind(...args),env);
       initialized=true;
     }
     const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s);
@@ -61,57 +62,60 @@ export async function onRequest({request,env,waitUntil}) {
     }
     const secret=env.ACTIVATION_CODE;
     const ready=typeof secret==="string" && secret.length>=24;
-    const owner=ready && (!route.startsWith("foto/") || request.headers.has("Cookie")) ? await sql("SELECT * FROM owner WHERE id=1").first() : null;
-    if(route==="estado" && !post) return json({active:!!owner,ready,recovery:!!owner && !!recoveryOrigin(env)});
+    if(route==="estado" && !post) return json({ready,recovery:ready && !!recoveryOrigin(env)});
+    if(route==="ativar") return fail("Cadastro público indisponível.",403);
     if(route==="recuperar-senha" || route==="redefinir-senha") {
       if(!ready) return fail("Acesso do escritório ainda não configurado.",503);
-      return await recover({request,env,waitUntil,route,owner,sql,now,hash,derive,json,fail,cookie});
+      return await recover({request,env,waitUntil,route,sql,now,hash,derive,json,fail,cookie});
     }
     const token=request.headers.get("Cookie")?.match(/(?:^|; *)__Host-nayara=([0-9a-f-]{72})(?:;|$)/)?.[1];
-    const key=owner && token ? await hash(token+secret+owner.email) : "";
-    const admin=!!key && !!await sql("SELECT 1 FROM sessions WHERE token=? AND expires>?",key,now).first();
+    const key=ready && token ? await hash(token+secret) : "";
+    const actor=key ? await sql(`SELECT a.email,a.role,a.name FROM logins l JOIN accounts a ON a.salt=l.account_salt
+      WHERE l.token=? AND l.expires>? AND a.disabled=0 AND a.verifier IS NOT NULL`,key,now).first() : null;
+    const editor=actor?.role==="editor";
     if(!post && /^foto\/[1-9]\d*$/.test(route)) {
-      const row=await sql("SELECT data FROM photos JOIN entries ON entries.id=photos.entry WHERE photos.id=? AND (published=1 OR ?=1)",Number(route.slice(5)),admin?1:0).first();
+      const row=await sql("SELECT data FROM photos JOIN entries ON entries.id=photos.entry WHERE photos.id=? AND (published=1 OR ?=1)",Number(route.slice(5)),actor?1:0).first();
       return row?new Response(row.data,{headers:{...headers,"Content-Type":"image/webp"}}):fail("Foto indisponível",404);
     }
     if(!ready) return fail("Acesso do escritório ainda não configurado.",503);
-    if(post && ["login","ativar"].includes(route)) {
-      const bucket=Math.floor(now/600);
-      const {n}=await sql("INSERT INTO attempts VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET n=n+1 RETURNING n",bucket).first();
-      if(n>12) return fail("Aguarde dez minutos antes de tentar novamente.",429);
-      const {email,password,code}=await request.json();
+    if(post && route==="login") {
+      const ip=request.headers.get("CF-Connecting-IP") || "local";
+      await sql("DELETE FROM reset_limits WHERE until_ts<=?",now).run();
+      if(!await allow(sql,"login:"+await hash(ip+secret),now,600,12)) return fail("Aguarde dez minutos antes de tentar novamente.",429);
+      const {email,password}=await request.json();
       if(typeof password!=="string" || password.length>128) return fail("Senha inválida.");
-      if(route==="ativar") {
-        if(owner || typeof code!=="string" || await hash(code)!==await hash(secret)) return fail("Código inválido ou cadastro encerrado.",403);
-        const name=clean(email,254).toLowerCase();
-        if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(name) || password.length<14) return fail("Confira o e-mail e use ao menos 14 caracteres na senha.");
-        const salt=crypto.randomUUID();
-        const saved=await sql("INSERT OR IGNORE INTO owner VALUES(1,?,?,?)",name,salt,await derive(password,salt,secret)).run();
-        return saved.meta.changes?json(true):fail("Cadastro encerrado.",409);
-      }
-      if(!owner) return fail("Ative o painel primeiro.",403);
-      const candidate=await derive(password,owner.salt,secret);
-      const expected=owner.verifier;
+      const account=await sql("SELECT salt,verifier FROM accounts WHERE email=? AND disabled=0 AND verifier IS NOT NULL",normalize(email)).first();
+      const candidate=await derive(password,account?.salt || crypto.randomUUID(),secret);
+      const expected=account?.verifier || "0".repeat(64);
       let diff=0;
       for(let i=0;i<64;i++) diff|=candidate.charCodeAt(i)^expected.charCodeAt(i);
-      if(diff || clean(email,254).toLowerCase()!==owner.email) return fail("Confira o e-mail e a senha.",401);
+      if(diff || !account) return fail("Confira o e-mail e a senha.",401);
       const id=crypto.randomUUID()+crypto.randomUUID();
-      const login=await db.batch([sql("DELETE FROM attempts WHERE bucket<?",bucket),sql("DELETE FROM sessions WHERE expires<=?",now),
-        sql("INSERT INTO sessions SELECT ?,? FROM owner WHERE id=1 AND salt=?",await hash(id+secret+owner.email),now+28800,owner.salt)]);
-      if(!login[2].meta.changes) return fail("Entre novamente.",401);
+      const [,login]=await db.batch([sql("DELETE FROM logins WHERE expires<=?",now),
+        sql("INSERT INTO logins SELECT ?,salt,? FROM accounts WHERE disabled=0 AND salt=?",await hash(id+secret),now+28800,account.salt)]);
+      if(!login.meta.changes) return fail("Entre novamente.",401);
       return json(true,200,cookie(id,28800));
     }
-    if(!admin) return fail("Entre para acessar o painel.",401);
+    if(post && ["aceitar-convite","convidar","desativar"].includes(route))
+      return await teamAction({route,request,actor,sql,env,now,derive,hash,json,fail,cookie});
+    if(!actor) return fail("Entre para acessar o painel.",401);
     if(!post && route==="painel") return json({
-      entries:await list("SELECT * FROM entries ORDER BY id DESC"),
+      actor,
+      team:actor.role==="owner" ? await list(`SELECT name,email,role,
+        CASE WHEN disabled THEN 'Desativado' WHEN verifier IS NOT NULL THEN 'Ativo'
+        WHEN expires<=? THEN 'Expirado' ELSE 'Pendente' END AS status
+        FROM accounts WHERE role!='owner' ORDER BY name`,now) : [],
+      events:actor.role==="owner" ? await list("SELECT at,action,target FROM access_events ORDER BY id DESC LIMIT 20") : [],
+      entries:await list(editor ? "SELECT * FROM entries WHERE kind='projeto' AND published=0 ORDER BY id DESC" : "SELECT * FROM entries ORDER BY id DESC"),
       photos:await list("SELECT id,entry,alt FROM photos ORDER BY id"),
-      stats:await list("SELECT * FROM counts WHERE day>=date('now','-3 hours','-29 days') ORDER BY day DESC")
+      stats:editor ? [] : await list("SELECT * FROM counts WHERE day>=date('now','-3 hours','-29 days') ORDER BY day DESC")
     });
     if(!post) return fail("Não encontrado",404);
     if(route==="sair") {
-      await sql("DELETE FROM sessions WHERE token=?",key).run();
+      await sql("DELETE FROM logins WHERE token=?",key).run();
       return json(true,200,cookie("",0));
     }
+    if(editor && !["salvar","foto"].includes(route)) return fail("Seu perfil permite apenas preparar rascunhos de projetos.",403);
     if(route==="foto") {
       const entry=Number(url.searchParams.get("id"));
       const alt=clean(url.searchParams.get("alt"),180);
@@ -127,10 +131,14 @@ export async function onRequest({request,env,waitUntil}) {
     const id=Number(input.id)||0;
     if(route==="salvar") {
       const title=clean(input.title,110), detail=clean(input.detail,800), link=clean(input.link,300);
+      if(editor && input.kind!=="projeto") return fail("Acesso restrito.",403);
       if(!title || !["projeto","parceiro"].includes(input.kind)) return fail("Confira o nome e o tipo.");
       if(link && !URL.canParse(link)) return fail("URL inválida.");
       if(link && new URL(link).protocol!=="https:") return fail("Use um link HTTPS.");
-      if(id) await sql("UPDATE entries SET title=?,detail=?,link=? WHERE id=? AND kind=?",title,detail,link,id,input.kind).run();
+      if(id) {
+        const updated=await sql("UPDATE entries SET title=?,detail=?,link=? WHERE id=? AND kind=? AND (?=0 OR published=0)",title,detail,link,id,input.kind,editor?1:0).run();
+        if(!updated.meta.changes) return fail("Projeto indisponível para edição.",403);
+      }
       else return json(await sql("INSERT INTO entries(kind,title,detail,link) VALUES(?,?,?,?) RETURNING id",input.kind,title,detail,link).first());
     } else if(route==="visibilidade") {
       const change=await sql("UPDATE entries SET published=? WHERE id=? AND (?=0 OR kind='parceiro' OR EXISTS(SELECT 1 FROM photos WHERE entry=?))",input.publicar?1:0,id,input.publicar?1:0,id).run();

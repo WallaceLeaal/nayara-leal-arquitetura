@@ -2,7 +2,7 @@ import {DatabaseSync} from "node:sqlite";
 import {onRequest} from "../functions/api/[[path]].js";
 export const sqlite=new DatabaseSync(":memory:");
 export const code=crypto.randomUUID();
-export const env={ACTIVATION_CODE:code,DB:{
+export const env={OFFICE_OWNER_EMAIL:"admin@example.org",ACTIVATION_CODE:code,DB:{
   prepare(query){
     const statement=()=>sqlite.prepare(query);
     let values=[];

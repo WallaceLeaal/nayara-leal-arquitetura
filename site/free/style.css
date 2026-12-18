@@ -72,3 +72,8 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 .studio #access :is(input,button):focus-visible{outline:3px solid var(--wine);outline-offset:4px}
 .studio #notice:not(:empty){max-width:65ch;padding:1rem;border-left:3px solid var(--wine);margin-bottom:1.25rem}
 .studio #access form{grid-template-columns:minmax(0,1fr)}
+.studio #team{border-block:1px solid var(--line);margin:1.5rem 0;padding:1.2rem 0;overflow-wrap:anywhere}
+.studio #team summary{cursor:pointer;font-weight:600;color:var(--wine);padding:.6rem 0}
+.studio #invite{max-width:34rem;grid-template-columns:minmax(0,1fr)}
+.studio #events{line-height:1.8;padding-left:1.4rem}
+.studio #identity{overflow-wrap:anywhere}
