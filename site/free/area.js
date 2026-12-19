@@ -296,6 +296,10 @@ function edit(id){
   form.elements.kind.value=view==="partners"?"parceiro":"projeto";
   for(const key of ["kind","title","detail","link"]) if(selected) form.elements[key].value=selected[key];
   form.elements.kind.disabled=true;
+  const isProject=form.elements.kind.value==="projeto";
+  $("project-category").hidden=!isProject;
+  form.elements.category.disabled=!isProject;
+  form.elements.category.value=selected?.category||"outros";
   $("save").textContent=selected?"Salvar alterações":"Salvar rascunho";
   $("media").hidden=(selected?.kind||form.elements.kind.value)!=="projeto";
   $("upload").hidden=!!selected?.published;
