@@ -82,10 +82,12 @@ ${body}${contact}</main><footer class="footer"><div class="frame footer-inner">$
 function img(f,i) {
   return `<img width="${f.width}" height="${f.height}" src="${f.src}" srcset="${f.small} 680w, ${f.src} ${f.width}w" sizes="(max-width:640px) 95vw, 55vw" alt="${f.alt}" loading="${i ? "lazy":"eager"}">`;
 }
+const publicCategory = value => ["residencial","comercial","interiores"].includes(value.toLowerCase()) ? value.toLowerCase() : "outros";
 function grid(items) {
-  return items.length ? '<div class="project-grid">' + items.map((p,i)=>`<a class="project" href="/portfolio/${p.slug}"><figure>${img(p.photos[0],i)}<figcaption><span>${p.category}</span>${p.title}</figcaption></figure></a>`).join("") + "</div>" :
-    "<p>O portfólio está em preparação. Conheça o trabalho da Nayara pelo Instagram.</p>";
+  return '<div class="project-grid">' + items.map((p,i)=>`<a class="project" data-category="${publicCategory(p.category)}" href="/portfolio/${p.slug}"><figure>${img(p.photos[0],i)}<figcaption><span>${p.category}</span>${p.title}</figcaption></figure></a>`).join("") + "</div>" +
+    '<p class="project-empty" role="status"'+(items.length?' hidden':'')+'>O portfólio está em preparação. Conheça o trabalho da Nayara pelo Instagram.</p>';
 }
+const filters='<div class="portfolio-filters" role="group" aria-label="Filtrar projetos por categoria" hidden>'+[["todos","Todos"],["residencial","Residencial"],["comercial","Comercial"],["interiores","Interiores"],["outros","Outros"]].map(([key,label])=>`<button type="button" data-filter="${key}" aria-pressed="${key==="todos"}">${label}</button>`).join("")+'</div><p class="filter-status" role="status" hidden></p>';
 const desc = "Arquitetura e interiores em Porto Ferreira, SP, com Nayara Leal. Projetos residenciais e comerciais, consultoria, marcenaria e detalhamento.";
 const home = await read("free/home.html");
 const place = await read("free/place.html");
@@ -95,7 +97,7 @@ const featured = `<section class="portfolio frame" id="projetos"><div class="por
 if (!home.includes("<!-- featured-portfolio -->")) throw Error("Posição do portfólio ausente.");
 await page("/","Nayara Leal | Arquitetura e Interiores",desc, home.replace('class="slides"','class="slides" data-photos="'+escape(JSON.stringify(projects.slice(0,3).map(p=>[p.photos[0].src,p.photos[0].alt])))+'"').replace("<!-- featured-portfolio -->",featured)+place);
 const start = '<main id="conteudo"><section class="frame portfolio-page">';
-await page("/portfolio","Portfólio | Nayara Leal",desc,start+'<h1>Portfólio</h1>'+grid(projects)+'</section>');
+await page("/portfolio","Portfólio | Nayara Leal",desc,start+'<h1>Portfólio</h1>'+filters+grid(projects)+'</section>');
 await mkdir(output + "/portfolio");
 for (const [i,p] of projects.entries()) {
   const next = projects[(i+1)%projects.length];
