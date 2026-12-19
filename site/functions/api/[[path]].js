@@ -144,7 +144,7 @@ export async function onRequest({request,env,waitUntil}) {
         FROM accounts WHERE role!='owner' ORDER BY name`,now) : [],
       events:actor.role==="owner" ? await list("SELECT at,actor,action,target FROM access_events ORDER BY id DESC LIMIT 20") : [],
       entries:await list(editor ? "SELECT * FROM entries WHERE kind='projeto' AND published=0 ORDER BY id DESC" : "SELECT * FROM entries ORDER BY id DESC"),
-      photos:await list("SELECT id,entry,alt FROM photos ORDER BY id"),
+      photos:await list(editor ? "SELECT p.id,p.entry,p.alt FROM photos p JOIN entries e ON e.id=p.entry WHERE e.kind='projeto' AND e.published=0 ORDER BY p.id" : "SELECT id,entry,alt FROM photos ORDER BY id"),
       stats:editor ? [] : await list("SELECT * FROM counts WHERE day>=date('now','-3 hours','-29 days') ORDER BY day DESC")
     });
     if(!post) return fail("Não encontrado",404);

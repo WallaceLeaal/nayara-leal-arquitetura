@@ -22,9 +22,29 @@
 </form>
 <button type="button" class="access-link" id="back-login" hidden>Voltar ao login</button>
 </div><img src="/images/nayara.webp" alt="Nayara Leal"></section>
-<section id="office" hidden><div class="bar"><h1>Escritório</h1><button id="exit">Sair</button></div>
-<p id="identity"></p>
-<details id="team" hidden>
+<section id="office" hidden>
+<aside class="office-sidebar">
+  <a class="office-brand" href="/"><span class="office-monogram" aria-hidden="true">NL</span><span>Nayara Leal<small>Gestão do escritório</small></span></a>
+  <nav aria-label="Menu do escritório">
+    <p class="nav-caption">ESCRITÓRIO</p>
+    <button type="button" data-view="overview" id="nav-overview"><span aria-hidden="true">▦</span> Visão geral</button>
+    <button type="button" data-view="projects" id="nav-projects"><span aria-hidden="true">▤</span> Projetos</button>
+    <button type="button" data-view="partners" id="nav-partners"><span aria-hidden="true">◇</span> Parceiros</button>
+    <button type="button" data-view="audience" id="nav-audience"><span aria-hidden="true">▥</span> Audiência</button>
+    <p class="nav-caption" id="nav-admin">ADMINISTRAÇÃO</p>
+    <button type="button" data-view="team" id="nav-team"><span aria-hidden="true">◎</span> Equipe e acessos</button>
+  </nav>
+  <div class="office-sidebar-foot"><a href="/">Abrir site público ↗</a><button id="exit" type="button">Sair da conta</button></div>
+</aside>
+<div class="office-main">
+<header class="office-top"><div><p class="office-eyebrow">Área de gestão</p><h1 id="view-title" tabindex="-1">Visão geral</h1></div><p id="identity"></p></header>
+<section id="overview" aria-label="Resumo do escritório">
+<div class="office-welcome"><div><p class="office-eyebrow">SEU ESCRITÓRIO</p><h2 id="welcome-name">Olá</h2><p>Acompanhe seus projetos e as atividades do portfólio.</p></div><button id="quick-new" type="button">+ Novo projeto</button></div>
+<div id="project-numbers" class="office-kpis"></div>
+<div class="office-panel"><h2>Pendências do portfólio</h2><div id="project-tasks"></div></div>
+<div class="office-panel"><div class="panel-heading"><h2>Projetos recentes</h2><button id="all-projects" class="office-link" type="button">Ver projetos →</button></div><div id="recent-projects"></div></div>
+</section>
+<details id="team" class="office-panel" hidden>
 <summary>Gerenciar acessos</summary>
 <p>O convite vale por 24 horas. A pessoa convidada define a própria senha.</p>
 <form id="invite" method="post">
@@ -35,13 +55,13 @@
 <h3>Equipe</h3><div id="members"></div>
 <h3>Histórico de acessos e alterações</h3><ol id="events"></ol>
 </details>
-<section id="audience"><div class="bar"><h2>Audiência</h2><select aria-label="Período" id="days"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select></div>
-<div id="numbers"></div><p>Visitas estimadas por aba a cada 30 minutos de inatividade. Cliques indicam abertura do link. Horário de Brasília.</p>
+<section id="audience" class="office-panel" hidden><div class="panel-heading"><div><h2>Audiência do site</h2><p>Tráfego e interações no período selecionado</p></div><select aria-label="Período" id="days"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select></div>
+<div id="numbers"></div><div class="chart-panel"><div class="panel-heading"><h3>Evolução diária</h3><div class="chart-legend"><span class="legend-visits">Visitas</span><span class="legend-pages">Páginas</span></div></div><canvas id="audience-chart" role="img" aria-label="Gráfico diário de visitas e páginas vistas. Os valores estão na tabela abaixo."></canvas><p id="chart-empty" hidden>Nenhuma visita ou página vista registrada no período.</p></div><p class="office-muted">Visitas estimadas por aba a cada 30 minutos de inatividade. Cliques indicam abertura do link. Horário de Brasília.</p>
 <details><summary>Ver por dia</summary><div id="daily"></div></details></section>
-<div class="bar"><h2 id="content-heading">Projetos e parceiros</h2><button id="add">+ Novo cadastro</button></div>
-<div class="work"><div id="items"></div><div>
+<section id="content" hidden><div class="panel-heading"><h2 id="content-heading">Projetos e parceiros</h2><button id="add">+ Novo cadastro</button></div>
+<div class="office-work"><div class="office-panel office-list"><label>Buscar<input id="search-entries" type="search" placeholder="Nome do cadastro"></label><div id="items"></div></div><div class="office-panel office-editor">
 <form id="entry"><select name="kind" aria-label="Tipo de cadastro"><option value="projeto">Projeto</option><option value="parceiro">Parceiro</option></select>
 <label>Nome<input name="title" maxlength="110" required></label><label>Descrição ou especialidade<textarea name="detail" maxlength="800" rows="3"></textarea></label>
-<label>Link opcional<input type="url" name="link" placeholder="https://" maxlength="300"></label><button id="save">Salvar rascunho</button></form>
-<section id="media" hidden><div id="pictures"></div><form id="upload"><label>Foto do projeto<input name="file" type="file" accept="image/jpeg,image/png,image/webp" required></label><label>Descrição da imagem<input name="alt" maxlength="180" required></label><button>Enviar foto</button></form></section>
-<button hidden id="publish">Publicar</button></div></div></section></main></body></html>
+<label>Link opcional<input type="url" name="link" placeholder="https://" maxlength="300"></label></form>
+<section id="media" hidden><h3>Galeria do projeto</h3><p class="office-muted">A primeira imagem enviada será a capa. Até 20 imagens por projeto.</p><div id="pictures"></div><form id="upload"><label class="photo-picker">Selecionar fotos<input name="file" type="file" multiple accept="image/jpeg,image/png,image/webp"></label><p class="office-muted">JPEG, PNG ou WebP de até 15 MB por arquivo. As imagens serão otimizadas antes do envio.</p><div id="pending-photos"></div><button type="submit" id="upload-now" hidden>Enviar fotos selecionadas</button></form></section>
+<div class="office-actions"><button id="save" form="entry" type="submit">Salvar rascunho</button><button hidden id="publish" type="button">Publicar</button></div></div></div></section></div></section></main></body></html>

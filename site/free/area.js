@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
 let data, selected, recoveryEnabled = false;
+let view="overview", pending=[], busy=false;
 let inviting=false, mfa=false, sealed="", siteKey="", widget;
 function clearEnrollment(){
   sealed="";
@@ -128,6 +129,12 @@ function signedOut() {
   $("office").hidden=true;
   data=null;
   selected=null;
+  view="overview";
+  pending=[];
+  $("pending-photos").replaceChildren();
+  $("project-numbers").replaceChildren();
+  $("recent-projects").replaceChildren();
+  const chart=$("audience-chart");chart.getContext("2d").clearRect(0,0,chart.width,chart.height);
   $("team").open=false;
   $("team").hidden=true;
   $("identity").textContent="";
@@ -162,31 +169,129 @@ function run(fn) {
     finally {if(button) button.disabled=false}
   };
 }
+const labels={visita:"Visitas",pagina:"Páginas vistas",whatsapp:"WhatsApp",instagram:"Instagram",mapa:"Mapa"};
+const format=n=>Number(n).toLocaleString("pt-BR");
 function metrics(){
-  const cutoff=new Date(Date.now()-10800000-86400000*(Number($("days").value)-1)).toISOString().slice(0,10);
-  const rows=data.stats.filter(r=>r.day>=cutoff);
-  const labels={visita:"Visitas",pagina:"Páginas vistas",whatsapp:"WhatsApp",instagram:"Instagram",mapa:"Mapa"};
+  const today=Date.now()-10800000;
+  const days=Array.from({length:Number($("days").value)},(_,i)=>{
+    const date=new Date(today-86400000*(Number($("days").value)-1-i)).toISOString().slice(0,10);
+    return {date,...Object.fromEntries(Object.keys(labels).map(k=>[k,data.stats.filter(x=>x.day===date&&x.kind===k).reduce((n,r)=>n+r.n,0)]))};
+  });
   $("numbers").replaceChildren();
-  $("daily").replaceChildren();
   for(const [key,label] of Object.entries(labels)){
-    const n=rows.filter(r=>r.kind===key).reduce((a,r)=>a+r.n,0);
     const card=text("div",label);
-    card.append(text("strong",n));
+    card.append(text("strong",format(days.reduce((n,d)=>n+d[key],0))));
     $("numbers").append(card);
   }
-  for(const day of new Set(rows.map(r=>r.day))){
-    $("daily").append(text("p",day.split("-").reverse().join("/")+" · "+rows.filter(r=>r.day===day).map(r=>labels[r.kind]+" "+r.n).join(" · ")));
+  const table=document.createElement("table"), head=document.createElement("tr");
+  for(const value of ["Data",...Object.values(labels)]){const cell=text("th",value);cell.scope="col";head.append(cell)}
+  const thead=document.createElement("thead"),tbody=document.createElement("tbody");thead.append(head);
+  for(const day of [...days].reverse()){
+    const row=document.createElement("tr");
+    row.append(text("td",day.date.split("-").reverse().join("/")));
+    for(const key of Object.keys(labels)) row.append(text("td",format(day[key])));
+    tbody.append(row);
   }
+  table.append(thead,tbody);$("daily").replaceChildren(table);
+  drawChart(days);
+}
+function drawChart(days){
+  const canvas=$("audience-chart");
+  if(!canvas.clientWidth) return;
+  const width=canvas.clientWidth,height=canvas.clientHeight, ratio=Math.min(devicePixelRatio||1,2);
+  canvas.width=width*ratio;canvas.height=height*ratio;
+  const c=canvas.getContext("2d");c.scale(ratio,ratio);
+  const max=Math.max(1,...days.flatMap(d=>[d.visita,d.pagina]));
+  $("chart-empty").hidden=days.some(d=>d.visita||d.pagina);
+  const x=i=>48+(width-65)*(days.length===1?.5:i/(days.length-1)), y=n=>height-30-(height-46)*n/max;
+  c.font="11px system-ui";c.textAlign="right";c.fillStyle="#52665a";c.strokeStyle="#dfe4dc";
+  for(const n of [...new Set([0,Math.round(max/2),max])]){
+    c.beginPath();c.moveTo(48,y(n));c.lineTo(width-14,y(n));c.stroke();c.fillText(format(n),42,y(n)+4);
+  }
+  c.textAlign="center";
+  const step=Math.max(1,Math.ceil(days.length/(width<420?4:7)));
+  for(let i=0;i<days.length;i+=step)c.fillText(days[i].date.slice(5).split("-").reverse().join("/"),x(i),height-9);
+  for(const [key,color] of [["pagina","#b17a3a"],["visita","#285347"]]){
+    c.strokeStyle=color;c.fillStyle=color;c.lineWidth=2.5;c.beginPath();
+    days.forEach((d,i)=>i?c.lineTo(x(i),y(d[key])):c.moveTo(x(i),y(d[key])));c.stroke();
+    days.forEach((d,i)=>{c.beginPath();c.arc(x(i),y(d[key]),2.4,0,Math.PI*2);c.fill()});
+  }
+}
+new ResizeObserver(()=>{if(data&&!$("audience").hidden)metrics()}).observe($("audience-chart"));
+function renderOverview(){
+  const projects=data.entries.filter(e=>e.kind==="projeto");
+  const cards=data.actor.role==="editor"?[["Rascunhos disponíveis",projects.length],["Fotos nos rascunhos",data.photos.length]]:
+    [["Projetos",projects.length],["Publicados",projects.filter(e=>e.published).length],["Rascunhos",projects.filter(e=>!e.published).length],["Parceiros",data.entries.filter(e=>e.kind==="parceiro").length]];
+  $("project-numbers").replaceChildren();
+  for(const [label,n] of cards){const card=text("div",label);card.className="kpi";card.append(text("strong",format(n)));$("project-numbers").append(card)}
+  $("welcome-name").textContent="Olá, "+data.actor.name;
+  $("recent-projects").replaceChildren();
+  if(!projects.length) $("recent-projects").append(text("p","Nenhum projeto cadastrado. Crie seu primeiro rascunho."));
+  const tasks=$("project-tasks");tasks.replaceChildren();
+  const drafts=projects.filter(e=>!e.published);
+  const without=drafts.filter(e=>!data.photos.some(f=>f.entry===e.id));
+  const withPhotos=drafts.filter(e=>data.photos.some(f=>f.entry===e.id));
+  for(const [label,items] of [["Rascunhos sem fotos",without],["Rascunhos com fotos",withPhotos]]){
+    const row=document.createElement("div");row.className="office-task";row.append(text("span",label),text("strong",format(items.length)));
+    if(items.length){const b=text("button","Abrir");b.className="office-link";b.onclick=()=>{if(discardPending()){showView("projects",true);edit(items[0].id);renderItems()}};row.append(b)}
+    tasks.append(row);
+  }
+  for(const p of projects.slice(0,5)){
+    const row=document.createElement("div"),tag=text("span",p.published?"Publicado":"Rascunho");
+    tag.className="office-tag";row.append(text("strong",p.title),tag);
+    const button=text("button","Abrir");button.className="office-link";button.onclick=()=>{if(discardPending()){showView("projects",true);edit(p.id);renderItems()}};
+    row.append(button);$("recent-projects").append(row);
+  }
+}
+const viewTitles={overview:"Visão geral",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
+function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))}
+function showView(next,focus=false){
+  if(!data||busy)return;
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if(view!==next)$("search-entries").value="";
+  view=next;
+  $("view-title").textContent=viewTitles[next];
+  $("overview").hidden=next!=="overview";
+  $("audience").hidden=data.actor.role==="editor"||!["overview","audience"].includes(next);
+  $("content").hidden=!["projects","partners"].includes(next);
+  $("team").hidden=next!=="team";if(next==="team")$("team").open=true;
+  for(const button of document.querySelectorAll("[data-view]")){
+    if(button.dataset.view===next)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
+  }
+  if(!($("content").hidden)){edit();renderItems();}
+  if(!$("audience").hidden)metrics();
+  if(focus)$("view-title").focus();
+}
+for(const button of document.querySelectorAll("[data-view]"))button.onclick=()=>{if(discardPending()){pending=[];showView(button.dataset.view,true)}};
+$("quick-new").onclick=()=>{if(discardPending()){showView("projects",true);$("entry").elements.title.focus()}};
+$("all-projects").onclick=()=>{if(discardPending())showView("projects",true)};
+$("search-entries").oninput=()=>renderItems();
+function renderItems(){
+  const kind=view==="partners"?"parceiro":"projeto";
+  const search=$("search-entries").value.trim().toLocaleLowerCase("pt-BR");
+  $("content-heading").textContent=view==="partners"?"Parceiros do escritório":"Projetos do portfólio";
+  $("add").textContent=view==="partners"?"+ Novo parceiro":"+ Novo projeto";
+  $("items").replaceChildren();
+  for(const e of data.entries.filter(e=>e.kind===kind&&e.title.toLocaleLowerCase("pt-BR").includes(search))){
+    const b=text("button",e.title);
+    b.append(text("small",e.published?"Publicado":"Rascunho"));b.setAttribute("aria-pressed",String(selected?.id===e.id));
+    b.onclick=()=>{if(discardPending()){edit(e.id);renderItems();$("entry").scrollIntoView({block:"nearest"})}};
+    $("items").append(b);
+  }
+  if(!$("items").children.length)$("items").append(text("p",search?"Nenhum resultado.":"Nenhum cadastro nesta seção."));
 }
 function edit(id){
   selected=data.entries.find(e=>e.id===id);
   const form=$("entry");
   form.reset();
+  pending=[];
+  $("pending-photos").replaceChildren();
   $("upload").reset();
+  form.elements.kind.value=view==="partners"?"parceiro":"projeto";
   for(const key of ["kind","title","detail","link"]) if(selected) form.elements[key].value=selected[key];
-  form.elements.kind.disabled=!!selected || data.actor.role==="editor";
+  form.elements.kind.disabled=true;
   $("save").textContent=selected?"Salvar alterações":"Salvar rascunho";
-  $("media").hidden=selected?.kind!=="projeto";
+  $("media").hidden=(selected?.kind||form.elements.kind.value)!=="projeto";
   $("upload").hidden=!!selected?.published;
   $("publish").hidden=!selected || data.actor.role==="editor";
   $("publish").textContent=selected?.published?"Voltar a rascunho":"Publicar no site";
@@ -195,11 +300,11 @@ function edit(id){
     const img=new Image();
     img.src="/api/foto/"+f.id;
     img.alt=f.alt;
-    $("pictures").append(img,text("p",f.alt));
+    const card=document.createElement("div");card.className="photo-card";card.append(img,text("p",f.alt));$("pictures").append(card);
     if(!selected.published && data.actor.role!=="editor"){
       const b=text("button","Remover foto");
       b.onclick=run(async()=>{if(confirm("Excluir esta foto do rascunho?")){await request("remover-foto",{id:f.id});await refresh(id)}});
-      $("pictures").append(b);
+      card.append(b);
     }
   }
 }
@@ -211,19 +316,13 @@ async function refresh(id){
   idleTimer=setTimeout(()=>{signedOut();accessMode("login","Sessão encerrada por inatividade.")},1800000);
   const editor=data.actor.role==="editor";
   $("identity").textContent=data.actor.name+" · "+roles[data.actor.role];
-  $("audience").hidden=editor;
-  $("content-heading").textContent=editor?"Rascunhos de projetos":"Projetos e parceiros";
-  $("add").textContent=editor?"+ Novo rascunho":"+ Novo cadastro";
+  $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;
+  $("nav-team").hidden=data.actor.role!=="owner";$("nav-admin").hidden=data.actor.role!=="owner";
   renderTeam();
-  metrics();
-  $("items").replaceChildren();
-  for(const e of data.entries){
-    const b=text("button",e.title);
-    b.append(text("small",e.kind+" · "+(e.published?"Publicado":"Rascunho")));
-    b.onclick=()=>{edit(e.id);$("entry").scrollIntoView({block:"nearest"})};
-    $("items").append(b);
-  }
-  edit(id);
+  renderOverview();
+  showView(view);
+  if(id){edit(id);renderItems()}
+
 }
 $("login").onsubmit=run(async()=>{
   const credentials=Object.fromEntries(new FormData($("login")));
@@ -233,38 +332,88 @@ $("login").onsubmit=run(async()=>{
 });
 $("days").onchange=metrics;
 $("exit").onclick=run(async()=>{await request("sair",{});signedOut()});
-$("add").onclick=()=>{edit();$("entry").elements.title.focus()};
+$("add").onclick=()=>{if(discardPending()){edit();renderItems();$("entry").elements.title.focus()}};
 $("entry").onsubmit=run(async()=>{
+  if(busy)return;
+  if(!validatePending())return;
+  busy=true;
   const fields=Object.fromEntries(new FormData($("entry")));
-  const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||$("entry").elements.kind.value});
-  await refresh(result.id||selected?.id);
-  $("notice").textContent="Cadastro salvo.";
+  try{
+    const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||$("entry").elements.kind.value});
+    const id=result.id||selected?.id;
+    // Preserve the saved id and queued photos if an upload fails. Retry never creates a second draft.
+    selected={id,kind:$("entry").elements.kind.value,published:selected?.published||0};
+    await sendPending(id);
+    busy=false;
+    await refresh(id);
+    $("notice").textContent="Cadastro salvo.";
+  }catch(error){
+    if(data && selected?.id){$("upload-now").hidden=!pending.length;$("save").textContent="Salvar alterações"}
+    throw error;
+  }finally{busy=false}
 });
 $("publish").onclick=run(async()=>{
+  if(busy||!discardPending())return;
   await request("visibilidade",{id:selected.id,publicar:!selected.published});
   await refresh(selected.id);
   $("notice").textContent=selected.published?"Publicado.":"Retirado do site.";
 });
-$("upload").onsubmit=run(async()=>{
-  const fields=new FormData($("upload"));
-  const file=fields.get("file");
-  if(file.size>15000000 || !["image/jpeg","image/png","image/webp"].includes(file.type)) throw Error("Escolha uma imagem JPEG, PNG ou WebP de até 15 MB.");
-  const bitmap=await createImageBitmap(file);
-  const canvas=document.createElement("canvas");
-  const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
-  canvas.width=Math.round(bitmap.width*scale);
-  canvas.height=Math.round(bitmap.height*scale);
-  canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
-  bitmap.close();
-  let blob;
-  for(const q of [.87,.74,.6,.45]){
-    blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));
-    if(blob && blob.size<=700000) break;
+function validatePending(){
+  for(const item of pending) if(!item.alt.value.trim()){item.alt.focus();$("notice").textContent="Descreva cada foto antes de salvar.";return false}
+  return true;
+}
+function renderPending(){
+  $("pending-photos").replaceChildren();
+  pending.forEach((item,i)=>{
+    const card=document.createElement("div");card.className="photo-card";
+    const label=text("label","Descrição da imagem");label.append(item.alt);
+    const cover=text("p",i===0&&!data.photos.some(f=>f.entry===selected?.id)?"Primeira foto · Capa":"Foto "+(i+1));
+    const move=text("button","Mover para cima");move.type="button";move.disabled=i===0;
+    move.onclick=()=>{if(!busy&&i){[pending[i-1],pending[i]]=[pending[i],pending[i-1]];renderPending()}};
+    const remove=text("button","Retirar");remove.type="button";remove.onclick=()=>{if(!busy){pending.splice(i,1);renderPending()}};
+    card.append(item.preview,cover,label,move,remove);$("pending-photos").append(card);
+  });
+  $("upload-now").hidden=!selected||!pending.length;
+}
+$("upload").elements.file.onchange=run(async()=>{
+  if(busy)return;
+  busy=true;
+  const files=Array.from($("upload").elements.file.files);
+  try{
+    if(data.photos.filter(f=>f.entry===selected?.id).length+pending.length+files.length>20)throw Error("O limite do projeto é de 20 fotos.");
+    for(const file of files){
+      if(!data)break;
+      if(file.size>15000000||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Escolha imagens JPEG, PNG ou WebP de até 15 MB.");
+      const bitmap=await createImageBitmap(file);
+      try{
+        const canvas=document.createElement("canvas"),scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+        let blob;
+        for(const q of [.87,.74,.6,.45]){blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));if(blob&&blob.size<=700000)break}
+        if(!blob||blob.size>700000)throw Error("Use uma imagem menor.");
+        const preview=document.createElement("canvas");preview.width=240;preview.height=180;
+        preview.getContext("2d").drawImage(canvas,0,0,240,180);
+        const alt=document.createElement("input");alt.name="alt";alt.maxLength=180;alt.required=true;alt.placeholder="Ex.: fachada principal";
+        if(data)pending.push({preview,alt,blob});
+      }finally{bitmap.close()}
+    }
+  }finally{busy=false;$("upload").elements.file.value="";if(data)renderPending()}
+});
+async function sendPending(id){
+  while(pending.length){
+    const item=pending[0];
+    await request("foto?id="+id+"&alt="+encodeURIComponent(item.alt.value.trim()),item.blob);
+    if(!data)return;
+    pending.shift();
+    renderPending();
   }
-  if(!blob || blob.size>700000) throw Error("Use uma imagem menor.");
-  await request("foto?id="+selected.id+"&alt="+encodeURIComponent(fields.get("alt")),blob);
-  await refresh(selected.id);
-  $("notice").textContent="Foto salva no rascunho.";
+}
+$("upload").onsubmit=run(async()=>{
+  if(busy||!selected||!validatePending())return;
+  busy=true;const id=selected.id;
+  try{await sendPending(id);busy=false;await refresh(id);$("notice").textContent="Fotos salvas no rascunho."}
+  finally{busy=false}
 });
 window.addEventListener("pageshow",run(async()=>{
   signedOut();
@@ -285,10 +434,10 @@ window.addEventListener("pageshow",run(async()=>{
 
 const roles={owner:"Administrador",architect:"Arquiteta",editor:"Colaborador"};
 function renderTeam(){
-  $("team").hidden=data.actor.role!=="owner";
+  $("team").hidden=data.actor.role!=="owner"||view!=="team";
   $("members").replaceChildren();
   $("events").replaceChildren();
-  if($("team").hidden) return;
+  if(data.actor.role!=="owner") return;
   if(!data.team.length) $("members").append(text("p","Nenhum convite enviado."));
   for(const member of data.team){
     const row=document.createElement("div");

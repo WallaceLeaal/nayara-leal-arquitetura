@@ -78,3 +78,65 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 .studio #events{line-height:1.8;padding-left:1.4rem}
 .studio #identity{overflow-wrap:anywhere}
 .studio #setup-key{display:block;padding:1rem;background:var(--sand);overflow-wrap:anywhere;user-select:all;margin-bottom:1rem}.studio #enroll{min-width:0}
+
+/* Private office layout. Public routes retain their existing style. */
+.studio:has(#office:not([hidden])){background:#f4f4ef;color:#263b35}
+.studio:has(#office:not([hidden]))>.header{display:none}
+.studio:has(#office:not([hidden])) main.frame{width:100%;max-width:none;padding:0;margin:0}
+#office{--office-ink:#263b35;--office-sub:#5b6b62;--office-border:#dfe4dc;--office-green:#285347;display:grid;grid-template-columns:245px minmax(0,1fr);min-height:100vh;font:15px/1.6 system-ui,sans-serif}
+#office *{box-sizing:border-box}
+#office h1,#office h2,#office h3{font-family:inherit;color:var(--office-ink);line-height:1.25;letter-spacing:-.025em;margin:0}
+#office h1{font-size:clamp(1.7rem,3vw,2.25rem)} #office h2{font-size:1.25rem} #office h3{font-size:1rem}
+#office p{margin:.4rem 0}
+#office button,#office input,#office select,#office textarea{border-radius:8px;font:inherit}
+#office button{background:var(--office-green);color:white;padding:.65rem 1rem;min-height:44px;cursor:pointer}
+#office button:focus-visible,#office a:focus-visible,#office input:focus-visible,#office select:focus-visible,#office textarea:focus-visible{outline:3px solid #a26e2d;outline-offset:3px}
+.office-sidebar{background:#263b35;color:#fff;position:sticky;top:0;min-height:100vh;height:100vh;display:flex;flex-direction:column;gap:2rem;padding:1.5rem 1rem;overflow:auto}
+.office-brand{display:flex;align-items:center;gap:12px;color:white;text-decoration:none;font-size:1.08rem;font-weight:600}
+.office-monogram{display:grid;place-items:center;background:#e7e3d5;color:#263b35;width:42px;height:42px;border-radius:9px;font:22px Georgia,serif;flex:none}
+.office-brand small{display:block;font-size:.72rem;font-weight:400;color:#d4ddd4}
+.office-sidebar nav{display:grid;gap:5px}
+#office .nav-caption{font-size:.68rem;letter-spacing:.1em;color:#c6d2c9;margin:1.25rem .75rem .35rem}
+#office .office-sidebar nav button{background:transparent;text-align:left;display:flex;gap:.9rem;align-items:center;color:#e6ede7;border-radius:7px}
+#office .office-sidebar nav button[aria-current="page"]{background:#486b5b;color:white;font-weight:600}
+#office .office-sidebar nav button:hover{background:#3b594d}
+.office-sidebar-foot{margin-top:auto;display:grid;gap:.65rem;padding:.3rem}
+.office-sidebar-foot a{color:#e8e9de;font-size:.85rem}
+#office .office-sidebar-foot button{background:#3c5147;text-align:left}
+.office-main{min-width:0;padding:clamp(1rem,3vw,2.4rem);max-width:1600px;width:100%;margin-inline:auto}
+.office-top,.panel-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem}
+.office-eyebrow{font-size:.72rem;font-weight:650;letter-spacing:.1em;color:var(--office-sub);text-transform:uppercase}
+#identity{padding:.55rem .9rem;border:1px solid var(--office-border);border-radius:30px;background:white;font-size:.83rem;overflow-wrap:anywhere;max-width:100%}
+.office-welcome{background:#e5ebe2;border:1px solid #d6dfd2;padding:1.6rem;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem}
+#office .office-welcome h2{font:clamp(1.75rem,3vw,2.5rem) Georgia,serif}
+.office-kpis,#office #numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:0 0 1.5rem}
+#office .kpi,#office #numbers div{padding:1.1rem;background:#fff;border:1px solid var(--office-border);border-radius:10px;color:var(--office-sub);font-size:.82rem}
+#office .kpi strong,#office #numbers strong{display:block;font:600 2rem/1.4 system-ui,sans-serif;color:var(--office-ink);font-variant-numeric:tabular-nums}
+.office-panel{margin-bottom:1.25rem;border:1px solid var(--office-border);background:#fff;border-radius:12px;padding:1.25rem;min-width:0}
+#office .office-link{background:#edf1ec;color:#285347;font-weight:600;font-size:.85rem}
+.office-muted,.panel-heading p{color:var(--office-sub);font-size:.83rem}
+#recent-projects>div{display:flex;align-items:center;justify-content:space-between;gap:.75rem;border-top:1px solid var(--office-border);padding:.85rem 0;flex-wrap:wrap}
+.office-tag{font-size:.75rem;color:#385548;background:#e6ede5;padding:.2rem .65rem;border-radius:1rem}
+.chart-panel{border:1px solid var(--office-border);border-radius:10px;padding:1rem;margin-bottom:1rem;min-width:0}
+#audience-chart{width:100%;height:240px;display:block}
+.chart-legend{display:flex;gap:1rem;font-size:.8rem}.chart-legend span:before{content:"";display:inline-block;width:.65rem;height:.65rem;border-radius:50%;background:#285347;margin-right:.35rem}.chart-legend .legend-pages:before{background:#b17a3a}
+#office #daily{overflow:auto;max-height:23rem}#daily table{border-collapse:collapse;width:100%;font-size:.8rem;text-align:right}#daily th,#daily td{padding:.55rem;border-bottom:1px solid var(--office-border)}#daily th:first-child,#daily td:first-child{text-align:left}
+.office-work{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);gap:1rem;align-items:start}
+#office #items button{font:600 .95rem/1.4 system-ui,sans-serif;border:1px solid var(--office-border);background:#fff;color:var(--office-ink);padding:.8rem}#office #items button[aria-pressed=true]{background:#e6ede5;border-color:#6b8877}
+#office #items small{color:var(--office-sub);font-weight:400}
+#office .office-editor form{margin:.8rem 0 1.2rem}#office .office-editor input,#office .office-editor textarea,#office .office-editor select{background:#fafbf9;border-color:#d4dcd3;width:100%}
+#office #team{margin:0;border:1px solid var(--office-border);padding:1.25rem}
+#office #team summary{color:var(--office-ink);font-size:1.1rem}
+#office #pictures,#pending-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:.8rem;margin:1rem 0}
+.photo-card{border:1px solid var(--office-border);border-radius:10px;padding:.7rem;min-width:0;display:grid;gap:.55rem;align-content:start}
+#office .photo-card img,#office .photo-card canvas{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;max-height:none;background:#e7eae4}
+#office .photo-card button{font-size:.78rem;padding:.4rem .6rem}
+.photo-picker{border:1px dashed #83958a;padding:1rem;border-radius:8px;background:#f5f7f3}
+.studio:has(#office:not([hidden])) #notice:not(:empty){position:fixed;bottom:1rem;top:auto;right:1rem;left:auto;max-width:min(550px,calc(100vw - 2rem));margin:0;border-radius:10px;background:#263b35;z-index:10;box-shadow:0 8px 28px #0002}
+@media(max-width:900px){#office{grid-template-columns:190px minmax(0,1fr)}.office-sidebar{padding:1rem .65rem}.office-work{grid-template-columns:1fr}}
+@media(max-width:640px){#office{grid-template-columns:minmax(0,1fr)}.office-sidebar{position:static;min-height:0;height:auto;gap:.85rem;padding:1rem}.office-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}#office .nav-caption{grid-column:1/-1;margin:.25rem .45rem}.office-sidebar-foot{grid-template-columns:1fr 1fr;align-items:center}.office-main{padding:1rem}.office-kpis,#office #numbers{grid-template-columns:repeat(2,minmax(0,1fr))}.office-welcome,.office-panel{padding:1rem}#audience-chart{height:190px}}
+.office-actions{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+
+#office .office-task{display:flex;align-items:center;gap:1rem;padding:.8rem 0;border-bottom:1px solid #e3e7df}
+#office .office-task:last-child{border-bottom:0}
+#office .office-task strong{margin-left:auto;font-variant-numeric:tabular-nums}

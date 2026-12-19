@@ -305,3 +305,19 @@ O portfólio lista 12 projetos por página. Cada nova foto gera uma miniatura de
 Em dois terminais PowerShell na pasta `site`, com banco descartável migrado, rode `npm.cmd run build` e `npm.cmd run start -- --hostname 127.0.0.1` no primeiro. No segundo rode `node tests/carga-local.mjs`. A medição faz 10 pedidos por cliente em grupos de 5, 20 e 50 para cada página. O p95 é o tempo que abrange 95% das respostas. O teste não baixa fotos, CSS ou JavaScript e não representa capacidade em produção.
 
 Antes de liberar o painel, configure armazenamento persistente privado, teste restauração das fotos e do MySQL e confira as permissões das imagens da home. Em homologação com HTTPS, simule visitas com galerias reais, meça erros, latência e saturação do banco, teste a retirada de projetos e prepare monitoramento e reversão da versão. Não use credenciais de produção no CI.
+
+## Escritório digital (/area — Cloudflare Pages)
+
+O painel da versão Cloudflare Pages tem navegação por áreas, resumo dos projetos e parceiros cadastrados no painel, pendências de fotos, busca de cadastros e audiência com totais e gráfico por dia. Os números são calculados com os registros efetivos do D1, sem dados ilustrativos. Os projetos estáticos antigos não entram nos totais de cadastros. Cliques não equivalem a contatos convertidos. As visitas são estimadas e o período usa o horário de Brasília.
+
+No menu Projetos, clique em Novo projeto, preencha o nome e selecione as fotos antes de salvar. Você pode selecionar várias imagens JPEG, PNG ou WebP de até 15 MB cada, descrever cada imagem, retirar ou ordenar as imagens novas. O navegador redimensiona e comprime para WebP. O limite do projeto é 20 fotos. Salvar cria o rascunho e envia as fotos em sequência; a primeira foto enviada é a capa do novo projeto. Se o envio falhar, tente novamente sem recarregar a tela: o rascunho salvo mantém seu identificador para evitar duplicação e as fotos ainda pendentes ficam na memória da página. Reabra o rascunho para conferir as fotos efetivamente salvas. A seleção não sobrevive a fechar ou recarregar a página. A publicação continua separada do salvamento.
+
+O administrador gerencia convites; a arquiteta publica projetos e parceiros e consulta audiência; colaboradores trabalham nos rascunhos, sem acesso a essas funções administrativas. Não há cadastro público. O controle de autorização continua do lado do servidor.
+
+### Atualizar a cópia local
+
+Pare o servidor com Ctrl+C, execute `git status` e preserve alterações locais antes de atualizar. Na branch de trabalho, execute `git fetch origin` e `git pull --ff-only` quando o upstream estiver configurado. Execute `npm run dev` na raiz e abra http://localhost:8790/area. Se faltar dependência, execute `npm run setup` antes de iniciar. Não apague `.wrangler/` nem `site/.dev.vars`: o banco e os segredos locais devem ser preservados. Não copie dados ou chaves de produção para testes.
+
+Arquivos da implementação: `site/free/area.html` (estrutura e acessibilidade), `site/free/style.css` (estilos responsivos), `site/free/area.js` (navegação, métricas, miniaturas e envio), `site/functions/api/[[path]].js` (API e autorização), `site/free/test.mjs` e `site/free/test-team.mjs` (testes de navegador). Nenhuma dependência ou migração de banco adicional é necessária nesta etapa.
+
+CRM, clientes, gestão de obras, calendário e finanças são módulos futuros. Dados privados desses módulos não devem ser expostos nas rotas públicas de portfólio. A versão Next.js/MySQL não foi alterada nesta etapa.

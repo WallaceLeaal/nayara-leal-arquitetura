@@ -70,13 +70,15 @@ try {
   const api=(route,body)=>page.evaluate(async ([r,b])=>(await fetch("/api/"+r,b?{method:"POST",body:JSON.stringify(b)}:{})).status,[route,body]);
   await firstLogin(page,url);
   assert.equal(await api("ativar",{code,password:crypto.randomUUID()}),403);
+  await go("#nav-projects");
   await page.fill("[name=title]","Casa teste");
-  await go("#save");
   await page.locator("#media").waitFor();
-  await page.setInputFiles("[name=file]","public/images/quarto.jpg");
-  await page.fill("[name=alt]","Quarto teste");
-  await go("#upload button");
-  await page.locator("#pictures img").waitFor();
+  await page.setInputFiles("[name=file]",["public/images/quarto.jpg","public/images/quarto.jpg"]);
+  await page.locator("#pending-photos canvas").nth(1).waitFor();
+  await page.locator("#pending-photos [name=alt]").nth(0).fill("Quarto teste");
+  await page.locator("#pending-photos [name=alt]").nth(1).fill("Segunda foto");
+  await go("#save");
+  await page.locator("#pictures img").nth(1).waitFor();
   const visitor=await browser.newPage();
   visitor.setDefaultTimeout(4500);
   assert.equal((await visitor.request.get(url+"/api/foto/1")).status(),404);
@@ -88,8 +90,8 @@ try {
   await go("#publish");
   await page.getByText("Publicar no site",{exact:true}).waitFor();
   assert.equal((await visitor.request.get(url+"/api/foto/1")).status(),404);
+  await go("#nav-partners");
   await go("#add");
-  await page.selectOption("[name=kind]","parceiro");
   await page.fill("[name=title]","Parceiro de teste");
   await go("#save");
   await page.locator("#publish").waitFor();
@@ -101,6 +103,7 @@ try {
   await Promise.all([visitor.waitForResponse(r=>r.url().includes("tipo=whatsapp")),visitor.locator('a[href*="wa.me"]').click()]);
   await page.reload();
   await page.locator("#numbers strong").first().waitFor();
+  assert.ok(await page.locator("#audience-chart").isVisible());
   assert.equal(await page.locator("#numbers strong").nth(2).textContent(),"1");
   await go("#exit");
   await page.locator("#login").waitFor();

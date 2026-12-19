@@ -38,7 +38,7 @@ export async function firstLogin(page,url) {
     await page.getByText(/Se o e-mail estiver cadastrado/).waitFor();
     const password=await activate();
     await login(env.OFFICE_OWNER_EMAIL,password);
-    await page.click("#team summary");
+    await page.click("#nav-team");
     await page.fill("#invite [name=name]","Equipe");
     await page.fill("#invite [name=address]","draft@example.org");
     page.once("dialog",dialog=>dialog.accept());
