@@ -1,16 +1,97 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Área da Nayara · Escritório</title><link rel="stylesheet" href="/style.css"><script defer src="/area.js"></script></head>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Área da Nayara · Escritório</title><link rel="stylesheet" href="/style.css"><script defer src="/area.js"></script></head>
 <body class="studio"><header class="header"><a href="/" class="brand"><span>Nayara Leal</span><small>Arquitetura e Interiores</small></a><a href="/">Ver site ↗</a></header>
 <main class="frame"><p id="notice" role="status"></p>
-<section id="access"><div><p class="label">Escritório • Acesso restrito</p><h1>Área da Nayara</h1>
-<form id="login"><label id="activation" hidden>Código de ativação do escritório<input name="code" type="password" autocomplete="off"></label><label>E-mail<input type="email" autocomplete="username" name="email" required></label><label>Senha<input type="password" autocomplete="current-password" name="password" required></label><button id="enter">Entrar no painel →</button></form></div><img src="/images/nayara.webp" alt="Nayara Leal"></section>
-<section id="office" hidden><div class="bar"><h1>Escritório</h1><button id="exit">Sair</button></div>
-<div class="bar"><h2>Audiência</h2><select aria-label="Período" id="days"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select></div>
-<div id="numbers"></div><p>Visitas estimadas por aba a cada 30 minutos de inatividade. Cliques indicam abertura do link. Horário de Brasília.</p>
-<details><summary>Ver por dia</summary><div id="daily"></div></details>
-<div class="bar"><h2>Projetos e parceiros</h2><button id="add">+ Novo cadastro</button></div>
-<div class="work"><div id="items"></div><div>
+<section id="access"><div><p class="label">Escritório • Acesso restrito</p><h1 id="access-title" tabindex="-1">Área da Nayara</h1>
+<form id="login" method="post"><label>E-mail<input type="email" autocomplete="username" name="email" required></label><label>Senha<input type="password" autocomplete="current-password" name="password" required></label><label id="otp-label" hidden>Código do aplicativo autenticador<input name="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label><div id="login-check"></div><button id="enter">Entrar no painel →</button></form>
+<button type="button" class="access-link" id="forgot" hidden>Esqueci minha senha</button>
+<form id="recover" method="post" hidden>
+  <p>Informe o e-mail cadastrado no escritório para receber um link de uso único.</p>
+  <label>E-mail de acesso<input type="email" name="address" autocomplete="email" maxlength="254" required></label>
+  <div id="recover-check"></div><button>Enviar link de recuperação</button>
+</form>
+<form id="reset" method="post" hidden>
+  <p id="rules">Use de 14 a 128 caracteres. Ao salvar, você sairá de todos os dispositivos.</p>
+  <label>Nova senha<input type="password" name="newPassword" autocomplete="new-password" aria-describedby="rules" minlength="14" maxlength="128" required></label>
+  <label>Confirme a nova senha<input type="password" name="repeatPassword" autocomplete="new-password" minlength="14" maxlength="128" required></label>
+  <div hidden id="enroll">
+    <p>No aplicativo autenticador, adicione uma chave manual para Nayara Leal. Escolha o modo baseado em tempo. Guarde uma cópia segura da chave e nunca a compartilhe.</p>
+    <code id="setup-key"></code>
+    <label>Código de seis dígitos do aplicativo<input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+  </div>
+  <button>Salvar nova senha</button>
+</form>
+<button type="button" class="access-link" id="back-login" hidden>Voltar ao login</button>
+</div><img src="/images/nayara.webp" alt="Nayara Leal"></section>
+<section id="office" hidden>
+<aside class="office-sidebar">
+  <a class="office-brand" href="/"><span class="office-monogram" aria-hidden="true">NL</span><span>Nayara Leal<small>Gestão do escritório</small></span></a>
+  <nav aria-label="Menu do escritório">
+    <p class="nav-caption">ESCRITÓRIO</p>
+    <button type="button" data-view="overview" id="nav-overview"><span aria-hidden="true">▦</span> Visão geral</button>
+    <button type="button" data-view="crm" id="nav-crm"><span aria-hidden="true">◎</span> CRM e clientes</button>
+    <button type="button" data-view="projects" id="nav-projects"><span aria-hidden="true">▤</span> Projetos</button>
+    <button type="button" data-view="partners" id="nav-partners"><span aria-hidden="true">◇</span> Parceiros</button>
+    <button type="button" data-view="audience" id="nav-audience"><span aria-hidden="true">▥</span> Audiência</button>
+    <p class="nav-caption" id="nav-admin">ADMINISTRAÇÃO</p>
+    <button type="button" data-view="team" id="nav-team"><span aria-hidden="true">◎</span> Equipe e acessos</button>
+  </nav>
+  <div class="office-sidebar-foot"><a href="/">Abrir site público ↗</a><button id="exit" type="button">Sair da conta</button></div>
+</aside>
+<div class="office-main">
+<header class="office-top"><div><p class="office-eyebrow">Área de gestão</p><h1 id="view-title" tabindex="-1">Visão geral</h1></div><p id="identity"></p></header>
+<section id="overview" aria-label="Resumo do escritório">
+<div class="office-welcome"><div><p class="office-eyebrow">SEU ESCRITÓRIO</p><h2 id="welcome-name">Olá</h2><p>Acompanhe seus projetos e as atividades do portfólio.</p></div><button id="quick-new" type="button">+ Novo projeto</button></div>
+<div id="project-numbers" class="office-kpis"></div>
+<section id="crm-overview" class="office-panel" hidden><div class="panel-heading"><h2>Gestão comercial</h2><button type="button" id="open-crm" class="office-link">Abrir CRM →</button></div><div id="crm-numbers" class="office-kpis"></div><p class="office-muted">Conversão entre negociações encerradas. Valores estimados não são receitas recebidas.</p></section>
+<div class="office-panel"><h2>Pendências do portfólio</h2><div id="project-tasks"></div></div>
+<div class="office-panel"><div class="panel-heading"><h2>Projetos recentes</h2><button id="all-projects" class="office-link" type="button">Ver projetos →</button></div><div id="recent-projects"></div></div>
+</section>
+<details id="team" class="office-panel" hidden>
+<summary>Gerenciar acessos</summary>
+<p>O convite vale por 24 horas. A pessoa convidada define a própria senha.</p>
+<form id="invite" method="post">
+<label>Nome da pessoa<input name="name" required maxlength="80"></label>
+<label>E-mail do convite<input name="address" type="email" maxlength="254" required></label>
+<label>Perfil<select name="role"><option value="editor">Colaborador · preparar rascunhos</option><option value="architect">Arquiteta · publicar e ver métricas</option></select></label>
+<button>Enviar convite</button></form>
+<h3>Equipe</h3><div id="members"></div>
+<h3>Histórico de acessos e alterações</h3><ol id="events"></ol>
+</details>
+<section id="audience" class="office-panel" hidden><div class="panel-heading"><div><h2>Audiência do site</h2><p>Tráfego e interações no período selecionado</p></div><select aria-label="Período" id="days"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select></div>
+<div id="numbers"></div><div class="chart-panel"><div class="panel-heading"><h3>Evolução diária</h3><div class="chart-legend"><span class="legend-visits">Visitas</span><span class="legend-pages">Páginas</span></div></div><canvas id="audience-chart" role="img" aria-label="Gráfico diário de visitas e páginas vistas. Os valores estão na tabela abaixo."></canvas><p id="chart-empty" hidden>Nenhuma visita ou página vista registrada no período.</p></div><p class="office-muted">Visitas estimadas por aba a cada 30 minutos de inatividade. Cliques indicam abertura do link. Horário de Brasília.</p>
+<details><summary>Ver por dia</summary><div id="daily"></div></details></section>
+<section id="crm" hidden>
+<div class="panel-heading"><div><h2>Funil comercial</h2><p>Gerencie os contatos, propostas e clientes do escritório.</p></div><button id="crm-new" type="button">+ Novo contato</button></div>
+<div id="crm-funnel" class="crm-funnel office-panel" aria-label="Contatos por etapa"></div>
+<div class="office-work">
+<div class="office-panel office-list">
+<label>Buscar contatos<input id="crm-search" type="search" placeholder="Nome, cidade, telefone ou e-mail"></label>
+<label>Etapa<select id="crm-filter"><option value="">Todas as etapas</option><option value="novo">Novo contato</option><option value="atendimento">Em atendimento</option><option value="reuniao">Reunião agendada</option><option value="proposta">Proposta enviada</option><option value="negociacao">Em negociação</option><option value="fechado">Contrato fechado</option><option value="perdido">Perdido</option></select></label>
+<p id="crm-list-count" class="office-muted" role="status"></p><div id="crm-list"></div></div>
+<div class="office-panel office-editor">
+<h2 id="crm-form-title">Novo contato</h2>
+<form id="crm-form" autocomplete="off">
+<div class="crm-fields">
+<label>Nome do contato<input name="name" maxlength="110" required></label>
+<label>Telefone<input name="phone" type="tel" maxlength="30"></label>
+<label>E-mail<input name="email" type="email" maxlength="254"></label>
+<label>Cidade<input name="city" maxlength="100"></label>
+<label>Estado<select name="state"><option value="">Não informado</option><option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option></select></label>
+<label>Tipo de projeto<input name="project" maxlength="150" placeholder="Ex.: residência, interiores"></label>
+<label>Origem<select name="source"><option value="nao-informado">Não informada</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="indicacao">Indicação</option><option value="site">Site</option><option value="outro">Outra</option></select></label>
+<label>Etapa<select name="stage"><option value="novo">Novo contato</option><option value="atendimento">Em atendimento</option><option value="reuniao">Reunião agendada</option><option value="proposta">Proposta enviada</option><option value="negociacao">Em negociação</option><option value="fechado">Contrato fechado</option><option value="perdido">Perdido</option></select></label>
+<label>Valor estimado da proposta (R$)<input name="value" type="number" min="0" max="100000000" step=".01" inputmode="decimal" placeholder="Opcional"></label>
+<label>Próximo contato<input name="next_contact" type="date" min="1900-01-01" max="2100-12-31"></label></div>
+<div class="office-actions"><button id="crm-save" type="submit">Salvar contato</button><button id="crm-delete" class="office-danger" type="button" hidden>Excluir contato</button></div>
+</form>
+<section id="crm-history-panel" hidden><h3>Histórico de atendimento</h3><p class="office-muted">Últimos 100 registros. Evite dados pessoais desnecessários nas anotações.</p>
+<form id="crm-note-form"><label>Nova anotação<textarea name="note" maxlength="1000" required rows="3" placeholder="Resumo do atendimento"></textarea></label><button type="submit">Registrar atendimento</button></form>
+<ol id="crm-history"></ol></section>
+</div></div></section>
+<section id="content" hidden><div class="panel-heading"><h2 id="content-heading">Projetos e parceiros</h2><button id="add">+ Novo cadastro</button></div>
+<div class="office-work"><div class="office-panel office-list"><label>Buscar<input id="search-entries" type="search" placeholder="Nome do cadastro"></label><div id="items"></div></div><div class="office-panel office-editor">
 <form id="entry"><select name="kind" aria-label="Tipo de cadastro"><option value="projeto">Projeto</option><option value="parceiro">Parceiro</option></select>
 <label>Nome<input name="title" maxlength="110" required></label><label>Descrição ou especialidade<textarea name="detail" maxlength="800" rows="3"></textarea></label>
-<label>Link opcional<input type="url" name="link" placeholder="https://" maxlength="300"></label><button id="save">Salvar rascunho</button></form>
-<section id="media" hidden><div id="pictures"></div><form id="upload"><label>Foto do projeto<input name="file" type="file" accept="image/jpeg,image/png,image/webp" required></label><label>Descrição da imagem<input name="alt" maxlength="180" required></label><button>Enviar foto</button></form></section>
-<button hidden id="publish">Publicar</button></div></div></section></main></body></html>
+<label>Link opcional<input type="url" name="link" placeholder="https://" maxlength="300"></label></form>
+<section id="media" hidden><h3>Galeria do projeto</h3><p class="office-muted">A primeira imagem enviada será a capa. Até 20 imagens por projeto.</p><div id="pictures"></div><form id="upload"><label class="photo-picker">Selecionar fotos<input name="file" type="file" multiple accept="image/jpeg,image/png,image/webp"></label><p class="office-muted">JPEG, PNG ou WebP de até 15 MB e 60 megapixels por arquivo. As imagens são otimizadas automaticamente, mantendo a proporção. Até 3.200 px no maior lado; uma versão leve será usada no portfólio.</p><div id="pending-photos"></div><button type="submit" id="upload-now" hidden>Enviar fotos selecionadas</button></form></section>
+<div class="office-actions"><button id="save" form="entry" type="submit">Salvar rascunho</button><button hidden id="publish" type="button">Publicar</button><button hidden id="delete-entry" class="office-danger" type="button">Excluir cadastro</button></div></div></div></section></div></section></main></body></html>

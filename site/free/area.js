@@ -1,23 +1,164 @@
 const $=id=>document.getElementById(id);
-let data, selected;
+let data, selected, recoveryEnabled = false;
+let view="overview", pending=[], busy=false;
+let crmContacts=null, crmId=null, crmEpoch=0;
+let inviting=false, mfa=false, sealed="", siteKey="", widget;
+function clearEnrollment(){
+  sealed="";
+  $("setup-key").textContent="";
+  $("enroll").hidden=true;
+  $("reset").elements.otp.required=false;
+}
+function renderCheck(){
+  if(!siteKey || !window.turnstile) return;
+  if(widget!==undefined) window.turnstile.remove(widget);
+  widget=undefined;
+  const login=!$("login").hidden;
+  if(!login && $("recover").hidden) return;
+  widget=window.turnstile.render(login?"#login-check":"#recover-check",{
+    sitekey:siteKey,action:login?"login":"recuperar-senha",size:"flexible",
+    "response-field":false
+  });
+}
+function configureCheck(key){
+  siteKey=key;
+  if(!key) return;
+  if(window.turnstile) return renderCheck();
+  if($("turnstile-script")) return;
+  const script=document.createElement("script");
+  script.id="turnstile-script";
+  script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.onload=renderCheck;
+  script.onerror=()=>{$("notice").textContent="Verificação indisponível. Recarregue a página."};
+  document.head.append(script);
+}
+
+function readResetToken() {
+  inviting=location.hash.startsWith("#convite=");
+  const prefix = inviting ? "#convite=" : "#redefinir=";
+  if (!location.hash.startsWith(prefix)) return null;
+  const value = location.hash.slice(prefix.length);
+  history.replaceState(null, "", location.pathname);
+  return value;
+}
+let resetToken = readResetToken();
+async function openReset() {
+  signedOut();
+  if ((!inviting && !recoveryEnabled) || !/^[0-9a-f]{64}$/.test(resetToken)) {
+    accessMode("login","Link inválido ou indisponível. Solicite um novo link.");
+  } else {
+    accessMode("reset");
+    if(!mfa) return;
+    const current=resetToken;
+    const button=$("reset").querySelector("button");
+    button.disabled=true;
+    try {
+      const info=await request("autenticador",{token:current,invite:inviting});
+      if(current!==resetToken) return;
+      if(!info.registered){
+        sealed=info.sealed;
+        $("setup-key").textContent=info.secret;
+        $("enroll").hidden=false;
+        $("reset").elements.otp.required=true;
+      }
+      button.disabled=false;
+    } catch(error){if(current===resetToken) accessMode("login",error.message)}
+  }
+}
+window.addEventListener("hashchange",()=>{
+  resetToken = readResetToken();
+  if (resetToken !== null) openReset();
+});
+
+function accessMode(mode, message = "") {
+  const titles = {login:"Área da Nayara",recover:"Recuperar senha",reset:inviting?"Ativar meu acesso":"Nova senha"};
+  $("rules").textContent=inviting?"Crie uma senha de 14 a 128 caracteres para sua conta.":"Use de 14 a 128 caracteres. Ao salvar, você sairá de todos os dispositivos.";
+  $("reset").querySelector("button").textContent=inviting?"Ativar minha conta":"Salvar nova senha";
+  clearEnrollment();
+  if (mode !== "reset") resetToken = null;
+  for (const id of Object.keys(titles)) {
+    $(id).hidden = id !== mode;
+    if (id !== mode) $(id).reset();
+  }
+  $("forgot").hidden = !recoveryEnabled || mode !== "login";
+  $("back-login").hidden = mode === "login";
+  $("notice").textContent = message;
+  $("access-title").textContent = titles[mode];
+  $("access-title").focus();
+  if(mode==="reset") renderCheck();
+  else configureCheck(siteKey);
+}
+$("forgot").onclick = () => {
+  const email = $("login").elements.email.value;
+  accessMode("recover");
+  $("recover").elements.address.value = email;
+  $("recover").elements.address.focus();
+};
+$("back-login").onclick = () => accessMode("login");
+$("recover").onsubmit = run(async () => {
+  await request("recuperar-senha",{email:$("recover").elements.address.value});
+  accessMode("login","Se o e-mail estiver cadastrado, você receberá um link válido por 15 minutos. Confira também o spam.");
+});
+$("reset").onsubmit = run(async () => {
+  const fields = $("reset").elements;
+  const password = fields.newPassword.value;
+  if (password !== fields.repeatPassword.value) {
+    fields.repeatPassword.focus();
+    throw Error("As senhas não coincidem.");
+  }
+  await request(inviting?"aceitar-convite":"redefinir-senha",{token:resetToken,password,sealed,otp:fields.otp.value});
+  const reminder=sealed?" Aguarde o próximo código do aplicativo para entrar.":"";
+  accessMode("login",(inviting?"Acesso ativado. Entre com o e-mail convidado e sua senha.":"Senha alterada. Entre com sua nova senha.")+reminder);
+  $("login").elements.email.focus();
+});
+window.addEventListener("pagehide",()=>{
+  resetToken = null;
+  clearEnrollment();
+  signedOut();
+  for (const form of ["login","recover","reset"]) $(form).reset();
+});
 function text(tag,value) {
   const node=document.createElement(tag);
   node.textContent=value;
   return node;
 }
+let idleTimer;
 function signedOut() {
+  clearTimeout(idleTimer);
   $("access").hidden=false;
+  $("login").reset();
   $("office").hidden=true;
   data=null;
+  crmContacts=null;crmId=null;crmEpoch++;
+  for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
+  $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-history-panel").hidden=true;
   selected=null;
+  view="overview";
+  pending=[];
+  $("pending-photos").replaceChildren();
+  $("project-numbers").replaceChildren();
+  $("recent-projects").replaceChildren();
+  const chart=$("audience-chart");chart.getContext("2d").clearRect(0,0,chart.width,chart.height);
+  $("team").open=false;
+  $("team").hidden=true;
+  $("identity").textContent="";
+  $("invite").reset();
   $("entry").reset();
   $("upload").reset();
-  for(const id of ["numbers","daily","items","pictures"]) $(id).replaceChildren();
+  for(const id of ["numbers","daily","items","pictures","members","events"]) $(id).replaceChildren();
 }
 async function request(route,body) {
   const options=body ? {method:"POST",body:body instanceof Blob?body:JSON.stringify(body)}:{};
-  const response=await fetch("/api/"+route,options);
-  if(response.status===401) signedOut();
+  const challenge=siteKey && ["login","recuperar-senha"].includes(route);
+  if(challenge){
+    const ticket=widget!==undefined && window.turnstile?.getResponse(widget);
+    if(!ticket) throw Error("Conclua a verificação de segurança antes de continuar.");
+    options.headers={"X-Turnstile":ticket};
+  }
+  let response;
+  try {response=await fetch("/api/"+route,options)}
+  finally {if(challenge && widget!==undefined) window.turnstile.reset(widget)}
+  if(response.status===401 && route!=="login") signedOut();
   const value=await response.json();
   if(!response.ok) throw Error(value.error);
   return value;
@@ -32,44 +173,146 @@ function run(fn) {
     finally {if(button) button.disabled=false}
   };
 }
+const labels={visita:"Visitas",pagina:"Páginas vistas",whatsapp:"WhatsApp",instagram:"Instagram",mapa:"Mapa"};
+const format=n=>Number(n).toLocaleString("pt-BR");
 function metrics(){
-  const cutoff=new Date(Date.now()-10800000-86400000*(Number($("days").value)-1)).toISOString().slice(0,10);
-  const rows=data.stats.filter(r=>r.day>=cutoff);
-  const labels={visita:"Visitas",pagina:"Páginas vistas",whatsapp:"WhatsApp",instagram:"Instagram",mapa:"Mapa"};
+  const today=Date.now()-10800000;
+  const days=Array.from({length:Number($("days").value)},(_,i)=>{
+    const date=new Date(today-86400000*(Number($("days").value)-1-i)).toISOString().slice(0,10);
+    return {date,...Object.fromEntries(Object.keys(labels).map(k=>[k,data.stats.filter(x=>x.day===date&&x.kind===k).reduce((n,r)=>n+r.n,0)]))};
+  });
   $("numbers").replaceChildren();
-  $("daily").replaceChildren();
   for(const [key,label] of Object.entries(labels)){
-    const n=rows.filter(r=>r.kind===key).reduce((a,r)=>a+r.n,0);
     const card=text("div",label);
-    card.append(text("strong",n));
+    card.append(text("strong",format(days.reduce((n,d)=>n+d[key],0))));
     $("numbers").append(card);
   }
-  for(const day of new Set(rows.map(r=>r.day))){
-    $("daily").append(text("p",day.split("-").reverse().join("/")+" · "+rows.filter(r=>r.day===day).map(r=>labels[r.kind]+" "+r.n).join(" · ")));
+  const table=document.createElement("table"), head=document.createElement("tr");
+  for(const value of ["Data",...Object.values(labels)]){const cell=text("th",value);cell.scope="col";head.append(cell)}
+  const thead=document.createElement("thead"),tbody=document.createElement("tbody");thead.append(head);
+  for(const day of [...days].reverse()){
+    const row=document.createElement("tr");
+    row.append(text("td",day.date.split("-").reverse().join("/")));
+    for(const key of Object.keys(labels)) row.append(text("td",format(day[key])));
+    tbody.append(row);
   }
+  table.append(thead,tbody);$("daily").replaceChildren(table);
+  drawChart(days);
+}
+function drawChart(days){
+  const canvas=$("audience-chart");
+  if(!canvas.clientWidth) return;
+  const width=canvas.clientWidth,height=canvas.clientHeight, ratio=Math.min(devicePixelRatio||1,2);
+  canvas.width=width*ratio;canvas.height=height*ratio;
+  const c=canvas.getContext("2d");c.scale(ratio,ratio);
+  const max=Math.max(1,...days.flatMap(d=>[d.visita,d.pagina]));
+  $("chart-empty").hidden=days.some(d=>d.visita||d.pagina);
+  const x=i=>48+(width-65)*(days.length===1?.5:i/(days.length-1)), y=n=>height-30-(height-46)*n/max;
+  c.font="11px system-ui";c.textAlign="right";c.fillStyle="#52665a";c.strokeStyle="#dfe4dc";
+  for(const n of [...new Set([0,Math.round(max/2),max])]){
+    c.beginPath();c.moveTo(48,y(n));c.lineTo(width-14,y(n));c.stroke();c.fillText(format(n),42,y(n)+4);
+  }
+  c.textAlign="center";
+  const step=Math.max(1,Math.ceil(days.length/(width<420?4:7)));
+  for(let i=0;i<days.length;i+=step)c.fillText(days[i].date.slice(5).split("-").reverse().join("/"),x(i),height-9);
+  for(const [key,color] of [["pagina","#b17a3a"],["visita","#285347"]]){
+    c.strokeStyle=color;c.fillStyle=color;c.lineWidth=2.5;c.beginPath();
+    days.forEach((d,i)=>i?c.lineTo(x(i),y(d[key])):c.moveTo(x(i),y(d[key])));c.stroke();
+    days.forEach((d,i)=>{c.beginPath();c.arc(x(i),y(d[key]),2.4,0,Math.PI*2);c.fill()});
+  }
+}
+new ResizeObserver(()=>{if(data&&!$("audience").hidden)metrics()}).observe($("audience-chart"));
+function renderOverview(){
+  const projects=data.entries.filter(e=>e.kind==="projeto");
+  const cards=data.actor.role==="editor"?[["Rascunhos disponíveis",projects.length],["Fotos nos rascunhos",data.photos.length]]:
+    [["Projetos",projects.length],["Publicados",projects.filter(e=>e.published).length],["Rascunhos",projects.filter(e=>!e.published).length],["Parceiros",data.entries.filter(e=>e.kind==="parceiro").length]];
+  $("project-numbers").replaceChildren();
+  for(const [label,n] of cards){const card=text("div",label);card.className="kpi";card.append(text("strong",format(n)));$("project-numbers").append(card)}
+  $("welcome-name").textContent="Olá, "+data.actor.name;
+  $("recent-projects").replaceChildren();
+  if(!projects.length) $("recent-projects").append(text("p","Nenhum projeto cadastrado. Crie seu primeiro rascunho."));
+  const tasks=$("project-tasks");tasks.replaceChildren();
+  const drafts=projects.filter(e=>!e.published);
+  const without=drafts.filter(e=>!data.photos.some(f=>f.entry===e.id));
+  const withPhotos=drafts.filter(e=>data.photos.some(f=>f.entry===e.id));
+  for(const [label,items] of [["Rascunhos sem fotos",without],["Rascunhos com fotos",withPhotos]]){
+    const row=document.createElement("div");row.className="office-task";row.append(text("span",label),text("strong",format(items.length)));
+    if(items.length){const b=text("button","Abrir");b.className="office-link";b.onclick=()=>{if(discardPending()){showView("projects",true);edit(items[0].id);renderItems()}};row.append(b)}
+    tasks.append(row);
+  }
+  for(const p of projects.slice(0,5)){
+    const row=document.createElement("div"),tag=text("span",p.published?"Publicado":"Rascunho");
+    tag.className="office-tag";row.append(text("strong",p.title),tag);
+    const button=text("button","Abrir");button.className="office-link";button.onclick=()=>{if(discardPending()){showView("projects",true);edit(p.id);renderItems()}};
+    row.append(button);$("recent-projects").append(row);
+  }
+}
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
+function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))}
+function showView(next,focus=false){
+  if(!data||busy)return;
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value=""}}
+  view=next;
+  $("view-title").textContent=viewTitles[next];
+  $("overview").hidden=next!=="overview";
+  $("crm").hidden=next!=="crm";
+  if(next==="crm")renderCrm();
+  $("audience").hidden=data.actor.role==="editor"||!["overview","audience"].includes(next);
+  $("content").hidden=!["projects","partners"].includes(next);
+  $("team").hidden=next!=="team";if(next==="team")$("team").open=true;
+  for(const button of document.querySelectorAll("[data-view]")){
+    if(button.dataset.view===next)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
+  }
+  if(!($("content").hidden)){edit();renderItems();}
+  if(!$("audience").hidden)metrics();
+  if(focus)$("view-title").focus();
+}
+for(const button of document.querySelectorAll("[data-view]"))button.onclick=()=>{if(discardPending()){pending=[];showView(button.dataset.view,true)}};
+$("quick-new").onclick=()=>{if(discardPending()){showView("projects",true);$("entry").elements.title.focus()}};
+$("all-projects").onclick=()=>{if(discardPending())showView("projects",true)};
+$("search-entries").oninput=()=>renderItems();
+function renderItems(){
+  const kind=view==="partners"?"parceiro":"projeto";
+  const search=$("search-entries").value.trim().toLocaleLowerCase("pt-BR");
+  $("content-heading").textContent=view==="partners"?"Parceiros do escritório":"Projetos do portfólio";
+  $("add").textContent=view==="partners"?"+ Novo parceiro":"+ Novo projeto";
+  $("items").replaceChildren();
+  for(const e of data.entries.filter(e=>e.kind===kind&&e.title.toLocaleLowerCase("pt-BR").includes(search))){
+    const b=text("button",e.title);
+    b.append(text("small",e.published?"Publicado":"Rascunho"));b.setAttribute("aria-pressed",String(selected?.id===e.id));
+    b.onclick=()=>{if(discardPending()){edit(e.id);renderItems();$("entry").scrollIntoView({block:"nearest"})}};
+    $("items").append(b);
+  }
+  if(!$("items").children.length)$("items").append(text("p",search?"Nenhum resultado.":"Nenhum cadastro nesta seção."));
 }
 function edit(id){
   selected=data.entries.find(e=>e.id===id);
   const form=$("entry");
   form.reset();
+  pending=[];
+  $("pending-photos").replaceChildren();
   $("upload").reset();
+  form.elements.kind.value=view==="partners"?"parceiro":"projeto";
   for(const key of ["kind","title","detail","link"]) if(selected) form.elements[key].value=selected[key];
-  form.elements.kind.disabled=!!selected;
+  form.elements.kind.disabled=true;
   $("save").textContent=selected?"Salvar alterações":"Salvar rascunho";
-  $("media").hidden=selected?.kind!=="projeto";
+  $("media").hidden=(selected?.kind||form.elements.kind.value)!=="projeto";
   $("upload").hidden=!!selected?.published;
-  $("publish").hidden=!selected;
+  $("publish").hidden=!selected || data.actor.role==="editor";
+  $("delete-entry").hidden=!selected||!["owner","architect"].includes(data.actor.role);
+  $("delete-entry").textContent=selected?.kind==="parceiro"?"Excluir parceiro":"Excluir projeto";
   $("publish").textContent=selected?.published?"Voltar a rascunho":"Publicar no site";
   $("pictures").replaceChildren();
   for(const f of data.photos.filter(f=>f.entry===id)){
     const img=new Image();
-    img.src="/api/foto/"+f.id;
+    img.src="/api/foto/"+f.id+"?mini=1";
     img.alt=f.alt;
-    $("pictures").append(img,text("p",f.alt));
-    if(!selected.published){
+    const card=document.createElement("div");card.className="photo-card";card.append(img,text("p",f.alt));$("pictures").append(card);
+    if(!selected.published && data.actor.role!=="editor"){
       const b=text("button","Remover foto");
       b.onclick=run(async()=>{if(confirm("Excluir esta foto do rascunho?")){await request("remover-foto",{id:f.id});await refresh(id)}});
-      $("pictures").append(b);
+      card.append(b);
     }
   }
 }
@@ -77,72 +320,341 @@ async function refresh(id){
   data=await request("painel");
   $("access").hidden=true;
   $("office").hidden=false;
-  metrics();
-  $("items").replaceChildren();
-  for(const e of data.entries){
-    const b=text("button",e.title);
-    b.append(text("small",e.kind+" · "+(e.published?"Publicado":"Rascunho")));
-    b.onclick=()=>{edit(e.id);$("entry").scrollIntoView({block:"nearest"})};
-    $("items").append(b);
-  }
-  edit(id);
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>{signedOut();accessMode("login","Sessão encerrada por inatividade.")},1800000);
+  const editor=data.actor.role==="editor";
+  $("identity").textContent=data.actor.name+" · "+roles[data.actor.role];
+  $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
+  $("crm-overview").hidden=editor;
+  if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
+  if(!data)return;
+  renderCrmSummary();
+  $("nav-team").hidden=data.actor.role!=="owner";$("nav-admin").hidden=data.actor.role!=="owner";
+  renderTeam();
+  renderOverview();
+  showView(view);
+  if(id){edit(id);renderItems()}
+
 }
 $("login").onsubmit=run(async()=>{
   const credentials=Object.fromEntries(new FormData($("login")));
-  if(!$("activation").hidden) {
-    await request("ativar",credentials);
-    $("activation").hidden=true;
-    $("login").elements.code.required=false;
-    $("enter").textContent="Entrar no painel";
-  }
-  await request("login",{email:credentials.email,password:credentials.password});
+  await request("login",{email:credentials.email,password:credentials.password,otp:credentials.otp});
   $("login").reset();
   await refresh();
 });
 $("days").onchange=metrics;
 $("exit").onclick=run(async()=>{await request("sair",{});signedOut()});
-$("add").onclick=()=>{edit();$("entry").elements.title.focus()};
+$("add").onclick=()=>{if(discardPending()){edit();renderItems();$("entry").elements.title.focus()}};
 $("entry").onsubmit=run(async()=>{
+  if(busy)return;
+  if(!validatePending())return;
+  busy=true;
   const fields=Object.fromEntries(new FormData($("entry")));
-  const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||fields.kind});
-  await refresh(result.id||selected?.id);
-  $("notice").textContent="Cadastro salvo.";
+  try{
+    const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||$("entry").elements.kind.value});
+    const id=result.id||selected?.id;
+    // Preserve the saved id and queued photos if an upload fails. Retry never creates a second draft.
+    selected={id,kind:$("entry").elements.kind.value,title:fields.title,published:selected?.published||0};
+    await sendPending(id);
+    busy=false;
+    await refresh(id);
+    $("notice").textContent="Cadastro salvo.";
+  }catch(error){
+    if(data && selected?.id){$("upload-now").hidden=!pending.length;$("save").textContent="Salvar alterações";$("delete-entry").hidden=!["owner","architect"].includes(data.actor.role);$("delete-entry").textContent=selected.kind==="parceiro"?"Excluir parceiro":"Excluir projeto"}
+    throw error;
+  }finally{busy=false}
 });
 $("publish").onclick=run(async()=>{
+  if(busy||!discardPending())return;
   await request("visibilidade",{id:selected.id,publicar:!selected.published});
   await refresh(selected.id);
   $("notice").textContent=selected.published?"Publicado.":"Retirado do site.";
 });
-$("upload").onsubmit=run(async()=>{
-  const fields=new FormData($("upload"));
-  const file=fields.get("file");
-  if(file.size>15000000 || !["image/jpeg","image/png","image/webp"].includes(file.type)) throw Error("Escolha uma imagem JPEG, PNG ou WebP de até 15 MB.");
-  const bitmap=await createImageBitmap(file);
+$("delete-entry").onclick=run(async()=>{
+  if(busy||!selected||!data||!["owner","architect"].includes(data.actor.role))return;
+  const {id,kind,title,published}=selected;
+  const photoWarning=kind==="projeto"?" Todas as fotos associadas também serão excluídas.":"";
+  const publicWarning=published?" O cadastro publicado será retirado do site.":"";
+  const pendingWarning=pending.length?" As fotos ainda não enviadas serão descartadas.":"";
+  if(!confirm("Excluir "+kind+' "'+title+'" permanentemente?'+photoWarning+publicWarning+pendingWarning+" Esta ação não pode ser desfeita pelo painel."))return;
+  busy=true;
+  try{
+    await request("excluir-cadastro",{id});
+    if(!data)return;
+    data.entries=data.entries.filter(e=>e.id!==id);
+    data.photos=data.photos.filter(f=>f.entry!==id);
+    edit();renderItems();renderOverview();
+    busy=false;
+    await refresh();
+    $("add").focus();
+    $("notice").textContent=kind==="projeto"?"Projeto excluído.":"Parceiro excluído.";
+  }finally{busy=false}
+});
+function validatePending(){
+  for(const item of pending) if(!item.alt.value.trim()){item.alt.focus();$("notice").textContent="Descreva cada foto antes de salvar.";return false}
+  return true;
+}
+function renderPending(){
+  $("pending-photos").replaceChildren();
+  pending.forEach((item,i)=>{
+    const card=document.createElement("div");card.className="photo-card";
+    const label=text("label","Descrição da imagem");label.append(item.alt);
+    const cover=text("p",i===0&&!data.photos.some(f=>f.entry===selected?.id)?"Primeira foto · Capa":"Foto "+(i+1));
+    const move=text("button","Mover para cima");move.type="button";move.disabled=i===0;
+    move.onclick=()=>{if(!busy&&i){[pending[i-1],pending[i]]=[pending[i],pending[i-1]];renderPending()}};
+    const remove=text("button","Retirar");remove.type="button";remove.onclick=()=>{if(!busy){pending.splice(i,1);renderPending()}};
+    card.append(item.preview,cover,text("p",item.info),label,move,remove);
+    if(item.small)card.append(text("p","A imagem original tem resolução baixa; envie um arquivo maior para uma ampliação mais nítida."));$("pending-photos").append(card);
+  });
+  $("upload-now").hidden=!selected||!pending.length;
+}
+async function optimizePhoto(bitmap,maxEdge,maxBytes,qualities){
   const canvas=document.createElement("canvas");
-  const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
-  canvas.width=Math.round(bitmap.width*scale);
-  canvas.height=Math.round(bitmap.height*scale);
-  canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
-  bitmap.close();
-  let blob;
-  for(const q of [.87,.74,.6,.45]){
-    blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));
-    if(blob && blob.size<=700000) break;
+  let edge=Math.min(maxEdge,Math.max(bitmap.width,bitmap.height));
+  try{
+    for(;;){
+      const scale=edge/Math.max(bitmap.width,bitmap.height);
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext("2d");
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      for(const quality of qualities){
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
+        if(blob?.type==="image/webp"&&blob.size<=maxBytes)return {blob,width:canvas.width,height:canvas.height};
+      }
+      if(edge<=320)throw Error("Não foi possível otimizar esta imagem. Exporte um JPEG, PNG ou WebP.");
+      edge=Math.max(320,Math.floor(edge*.85));
+    }
+  }finally{canvas.width=canvas.height=1}
+}
+$("upload").elements.file.onchange=run(async()=>{
+  if(busy)return;
+  busy=true;
+  const files=Array.from($("upload").elements.file.files);
+  try{
+    if(data.photos.filter(f=>f.entry===selected?.id).length+pending.length+files.length>20)throw Error("O limite do projeto é de 20 fotos.");
+    for(const file of files){
+      if(!data)break;
+      if(file.size>15000000||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Escolha imagens JPEG, PNG ou WebP de até 15 MB.");
+      const bitmap=await createImageBitmap(file);
+      try{
+        if(bitmap.width*bitmap.height>60000000)throw Error("Imagem acima de 60 megapixels. Exporte uma versão menor.");
+        const full=await optimizePhoto(bitmap,3200,1500000,[.94,.9,.86,.82]);
+        const thumb=await optimizePhoto(bitmap,900,160000,[.88,.84,.8]);
+        const preview=document.createElement("canvas");
+        preview.width=thumb.width;preview.height=thumb.height;
+        preview.getContext("2d").drawImage(bitmap,0,0,preview.width,preview.height);
+        preview.setAttribute("aria-label","Prévia da imagem selecionada");
+        const alt=document.createElement("input");alt.name="alt";alt.maxLength=180;alt.required=true;alt.placeholder="Ex.: fachada principal";
+        const prefix=new ArrayBuffer(4);new DataView(prefix).setUint32(0,full.blob.size,true);
+        const blob=new Blob([prefix,full.blob,thumb.blob],{type:"application/octet-stream"});
+        const info=full.width+" × "+full.height+" px · "+Math.ceil(full.blob.size/1000)+" KB";
+        const small=Math.max(bitmap.width,bitmap.height)<1200||Math.min(bitmap.width,bitmap.height)<600;
+        if(data)pending.push({preview,alt,blob,info,small});
+      }finally{bitmap.close()}
+    }
+  }finally{busy=false;$("upload").elements.file.value="";if(data)renderPending()}
+});
+async function sendPending(id){
+  while(pending.length){
+    const item=pending[0];
+    await request("foto?id="+id+"&variantes=1&alt="+encodeURIComponent(item.alt.value.trim()),item.blob);
+    if(!data)return;
+    pending.shift();
+    renderPending();
   }
-  if(!blob || blob.size>700000) throw Error("Use uma imagem menor.");
-  await request("foto?id="+selected.id+"&alt="+encodeURIComponent(fields.get("alt")),blob);
-  await refresh(selected.id);
-  $("notice").textContent="Foto salva no rascunho.";
+}
+$("upload").onsubmit=run(async()=>{
+  if(busy||!selected||!validatePending())return;
+  busy=true;const id=selected.id;
+  try{await sendPending(id);busy=false;await refresh(id);$("notice").textContent="Fotos salvas no rascunho."}
+  finally{busy=false}
 });
 window.addEventListener("pageshow",run(async()=>{
   signedOut();
   const state=await request("estado");
   if(!state.ready) throw Error("A ativação ainda depende da configuração da hospedagem.");
-  $("activation").hidden=state.active;
-  $("login").elements.code.required=!state.active;
+  recoveryEnabled=!!state.recovery;
+  mfa=!!state.mfa;
+  $("otp-label").hidden=!mfa;
+  $("login").elements.otp.required=mfa;
+  if(resetToken===null) configureCheck(state.siteKey);
+  else siteKey=state.siteKey;
+  $("forgot").hidden=!recoveryEnabled;
   $("login").elements.password.minLength=14;
-  $("login").elements.password.autocomplete=state.active?"current-password":"new-password";
-  $("enter").textContent=state.active?"Entrar no painel":"Criar acesso do escritório";
-  if(!state.active) $("notice").textContent="Primeiro acesso. Escolha o e-mail e uma senha de 14 a 128 caracteres.";
-  else await refresh().catch(e=>{if(!e.message.startsWith("Entre")) throw e});
+  if (resetToken !== null) return openReset();
+  if ($("login").hidden) accessMode("login");
+  await refresh().catch(e=>{if(!e.message.startsWith("Entre")) throw e});
 }));
+
+const roles={owner:"Administrador",architect:"Arquiteta",editor:"Colaborador"};
+function renderTeam(){
+  $("team").hidden=data.actor.role!=="owner"||view!=="team";
+  $("members").replaceChildren();
+  $("events").replaceChildren();
+  if(data.actor.role!=="owner") return;
+  if(!data.team.length) $("members").append(text("p","Nenhum convite enviado."));
+  for(const member of data.team){
+    const row=document.createElement("div");
+    row.className="bar";
+    row.append(text("span",[member.name,member.email,roles[member.role],member.status].join(" · ")));
+    const active=["Pendente","Ativo"].includes(member.status);
+    const button=text("button",active?(member.status==="Ativo"?"Desativar":"Cancelar convite"):"Preparar novo convite");
+    button.onclick=run(async()=>{
+      if(!active){
+        const fields=$("invite").elements;
+        fields.namedItem("name").value=member.name;
+        fields.address.value=member.email;
+        fields.role.value=member.role;
+        fields.address.focus();
+        return;
+      }
+      if(!confirm("Revogar o acesso de "+member.email+" e encerrar as sessões desta conta?")) return;
+      await request("desativar",{email:member.email});
+      await refresh();
+      $("notice").textContent="Acesso revogado.";
+    });
+    row.append(button);
+    $("members").append(row);
+  }
+  for(const event of data.events){
+    const when=new Date(event.at*1000).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+    $("events").append(text("li",[when,event.actor,event.action,event.target].join(" · ")));
+  }
+}
+$("invite").onsubmit=run(async()=>{
+  const {name,address,role}=Object.fromEntries(new FormData($("invite")));
+  if(!confirm("Enviar convite para "+address+" com o perfil "+roles[role]+"?")) return;
+  await request("convidar",{name,email:address,role});
+  $("invite").reset();
+  await refresh();
+  $("notice").textContent="Convite enviado. Validade de 24 horas.";
+});
+
+const crmStages={novo:"Novo contato",atendimento:"Em atendimento",reuniao:"Reunião agendada",proposta:"Proposta enviada",negociacao:"Em negociação",fechado:"Contrato fechado",perdido:"Perdido"};
+const crmMoney=cents=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
+const crmDay=()=>new Date(Date.now()-10800000).toISOString().slice(0,10);
+const crmOpen=c=>!["fechado","perdido"].includes(c.stage);
+async function loadCrm(){
+  const active=data;
+  const result=await request("crm");
+  if(data!==active)return;
+  crmContacts=result.contacts;
+}
+function renderCrmSummary(){
+  const target=$("crm-numbers");target.replaceChildren();
+  if(!crmContacts){target.append(text("p","Dados comerciais indisponíveis. Recarregue a página."));return}
+  const contacts=crmContacts,open=contacts.filter(crmOpen),closed=contacts.filter(c=>c.stage==="fechado").length,lost=contacts.filter(c=>c.stage==="perdido").length;
+  const numbers=[
+    ["Novos contatos",format(contacts.filter(c=>c.stage==="novo").length)],
+    ["Propostas e negociações",format(contacts.filter(c=>["proposta","negociacao"].includes(c.stage)).length)],
+    ["Clientes com contrato fechado",format(closed)],
+    ["Valor estimado em aberto",crmMoney(open.reduce((sum,c)=>sum+(c.value_cents??0),0))],
+    ["Taxa de conversão",closed+lost?new Intl.NumberFormat("pt-BR",{style:"percent",maximumFractionDigits:1}).format(closed/(closed+lost)):"—"],
+    ["Retornos para hoje ou atrasados",format(open.filter(c=>c.next_contact&&c.next_contact<=crmDay()).length)]
+  ];
+  for(const [label,value] of numbers){const card=text("div",label);card.className="kpi";card.append(text("strong",value));target.append(card)}
+}
+function renderCrm(){
+  const list=$("crm-list"),funnel=$("crm-funnel");list.replaceChildren();funnel.replaceChildren();
+  if(!crmContacts){list.append(text("p","Dados indisponíveis. Recarregue a página."));$("crm-list-count").textContent="";$("crm-save").disabled=true;return}
+  $("crm-save").disabled=false;
+  const filter=$("crm-filter").value,search=$("crm-search").value.trim().toLocaleLowerCase("pt-BR");
+  const contacts=crmContacts.filter(c=>(!filter||c.stage===filter)&&[c.name,c.city,c.state,c.email,c.phone,c.project].join(" ").toLocaleLowerCase("pt-BR").includes(search));
+  for(const [key,label] of Object.entries(crmStages)){
+    const button=text("button",label);button.type="button";button.setAttribute("aria-pressed",String(filter===key));
+    button.append(text("strong",format(crmContacts.filter(c=>c.stage===key).length)));
+    button.onclick=()=>{if(!busy){$("crm-filter").value=filter===key?"":key;renderCrm()}};
+    funnel.append(button);
+  }
+  $("crm-list-count").textContent=format(contacts.length)+(contacts.length===1?" contato":" contatos");
+  for(const c of contacts){
+    const button=text("button",c.name);button.type="button";button.setAttribute("aria-pressed",String(c.id===crmId));
+    const place=[c.city,c.state].filter(Boolean).join(" / ");
+    button.append(text("small",[crmStages[c.stage],place,c.project].filter(Boolean).join(" · ")));
+    if(crmOpen(c)&&c.next_contact&&c.next_contact<=crmDay())button.append(text("small","Retorno pendente · "+c.next_contact.split("-").reverse().join("/")));
+    button.onclick=()=>{if(!busy){crmSelect(c.id);renderCrm();$("crm-form-title").scrollIntoView({block:"nearest"})}};
+    list.append(button);
+  }
+  if(!contacts.length)list.append(text("p",search||filter?"Nenhum contato encontrado.":"Nenhum contato cadastrado."));
+}
+async function crmHistory(id){
+  const seq=++crmEpoch,history=$("crm-history");history.replaceChildren(text("li","Carregando histórico…"));
+  try{
+    const result=await request("crm-historico?id="+encodeURIComponent(id));
+    if(seq!==crmEpoch||!data||crmId!==id)return;
+    history.replaceChildren();
+    for(const event of result.history){
+      let detail=event.detail;
+      if(event.kind==="criado")detail="Cadastro criado · "+(crmStages[detail]||detail);
+      if(event.kind==="etapa"){const [from,to]=detail.split("|");detail="Etapa: "+crmStages[from]+" → "+crmStages[to]}
+      const li=document.createElement("li");
+      li.append(text("small",new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(event.at*1000))+" · "+event.actor),text("div",detail));
+      history.append(li);
+    }
+  }catch(error){if(seq===crmEpoch&&data)history.replaceChildren(text("li",error.message))}
+}
+function crmSelect(id){
+  crmEpoch++;crmId=null;
+  const contact=crmContacts?.find(c=>c.id===id),form=$("crm-form");
+  form.reset();$("crm-note-form").reset();$("crm-history").replaceChildren();
+  if(contact){
+    crmId=contact.id;
+    for(const key of ["name","phone","email","city","state","project","source","stage","next_contact"])form.elements[key].value=contact[key];
+    form.elements.value.value=contact.value_cents===null?"":(contact.value_cents/100).toFixed(2);
+  }
+  $("crm-form-title").textContent=contact?"Editar contato":"Novo contato";
+  $("crm-save").textContent=contact?"Salvar alterações":"Salvar contato";
+  $("crm-delete").hidden=!contact;
+  $("crm-history-panel").hidden=!contact;
+  if(contact)crmHistory(contact.id);
+}
+$("crm-search").oninput=renderCrm;
+$("crm-filter").onchange=renderCrm;
+$("open-crm").onclick=()=>{if(discardPending())showView("crm",true)};
+$("crm-new").onclick=()=>{if(!busy){crmSelect();renderCrm();$("crm-form").elements.name.focus()}};
+$("crm-form").onsubmit=run(async()=>{
+  if(busy||!data||!crmContacts)return;
+  busy=true;
+  try {
+    const fields=Object.fromEntries(new FormData($("crm-form")));
+    fields.value_cents=fields.value===""?null:Math.round(Number(fields.value)*100);
+    delete fields.value;
+    if(crmId)fields.id=crmId;
+    const result=await request("crm-salvar",fields);
+    if(!data)return;
+    crmId=result.id;
+    $("crm-save").textContent="Salvar alterações";
+    await loadCrm();
+    if(!data)return;
+    $("crm-filter").value="";$("crm-search").value="";
+    crmSelect(result.id);renderCrm();renderCrmSummary();
+    $("notice").textContent="Contato salvo.";
+  }finally{busy=false}
+});
+$("crm-note-form").onsubmit=run(async()=>{
+  if(busy||!crmId||!data)return;
+  busy=true;const id=crmId;
+  try{
+    await request("crm-anotar",{id,note:$("crm-note-form").elements.note.value});
+    if(!data)return;
+    $("crm-note-form").reset();await crmHistory(id);
+    $("notice").textContent="Atendimento registrado.";
+  }finally{busy=false}
+});
+$("crm-delete").onclick=run(async()=>{
+  if(busy||!crmId||!data)return;
+  const contact=crmContacts.find(c=>c.id===crmId);
+  if(!contact||!confirm('Excluir permanentemente "'+contact.name+'" e seu histórico de atendimento? Esta ação não pode ser desfeita.'))return;
+  busy=true;
+  try{
+    await request("crm-excluir",{id:contact.id});
+    if(!data)return;
+    crmContacts=crmContacts.filter(c=>c.id!==contact.id);
+    crmSelect();renderCrm();renderCrmSummary();
+    await loadCrm();
+    if(!data)return;
+    renderCrm();renderCrmSummary();$("crm-new").focus();
+    $("notice").textContent="Contato excluído.";
+  }finally{busy=false}
+});

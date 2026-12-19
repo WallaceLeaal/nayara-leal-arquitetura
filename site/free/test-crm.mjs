@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+
+export async function testCrm(page){
+  await page.click("#nav-crm");
+  const form=page.locator("#crm-form");
+  await form.locator('[name=name]').fill("Cliente teste CRM");
+  await form.locator('[name=city]').fill("Porto Ferreira");
+  await form.locator('[name=state]').selectOption("SP");
+  await form.locator('[name=source]').selectOption("indicacao");
+  await form.locator('[name=project]').fill("Residência");
+  await form.locator('[name=value]').fill("1500.50");
+  await form.locator('[name=next_contact]').fill("2026-12-30");
+  await page.click("#crm-save");
+  await page.getByText("Contato salvo.",{exact:true}).waitFor();
+  await page.locator("#crm-history").getByText(/Cadastro criado/).waitFor();
+  await form.locator('[name=stage]').selectOption("proposta");
+  await page.click("#crm-save");
+  await page.getByText("Contato salvo.",{exact:true}).waitFor();
+  await page.locator("#crm-history").getByText(/Etapa: Novo contato → Proposta enviada/).waitFor();
+  await page.locator("#crm-note-form textarea").fill("Reunião de teste.");
+  await page.locator("#crm-note-form button").click();
+  await page.locator("#crm-history").getByText("Reunião de teste.",{exact:true}).waitFor();
+  await page.locator("#crm-search").fill("Porto Ferreira");
+  await page.locator("#crm-filter").selectOption("proposta");
+  assert.equal(await page.locator("#crm-list button").count(),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.click("#nav-overview");
+  assert.match(await page.locator("#crm-numbers").textContent(),/1\.500,50/);
+  await page.reload();
+  await page.locator("#nav-crm").waitFor();
+  await page.click("#nav-crm");
+  await page.locator("#crm-list button").filter({hasText:"Cliente teste CRM"}).click();
+  await page.locator("#crm-history").getByText("Reunião de teste.",{exact:true}).waitFor();
+  page.once("dialog",dialog=>dialog.dismiss());
+  await page.click("#crm-delete");
+  assert.ok(await page.locator("#crm-list button").filter({hasText:"Cliente teste CRM"}).isVisible());
+  page.once("dialog",dialog=>dialog.accept());
+  await page.click("#crm-delete");
+  await page.getByText("Contato excluído.",{exact:true}).waitFor();
+  assert.equal(await page.locator("#crm-list button").count(),0);
+  console.log("OK CRM: cadastro, alterações, histórico, busca, métricas, persistência e exclusão");
+}
