@@ -1,4 +1,4 @@
-import {emailPattern} from "./recovery.mjs";
+import {emailPattern} from "./input-policy.mjs";
 
 export const stages={novo:"Novo contato",atendimento:"Em atendimento",reuniao:"Reunião agendada",proposta:"Proposta enviada",negociacao:"Em negociação",fechado:"Contrato fechado",perdido:"Perdido"};
 const sources=["instagram","whatsapp","indicacao","site","outro","nao-informado"];
@@ -28,7 +28,7 @@ function field(input,key,max){
 function dateValid(value){
   return !value||(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>="1900-01-01"&&value<="2100-12-31"&&!Number.isNaN(Date.parse(value))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value);
 }
-function contactFields(input){
+export function contactFields(input){
   const name=field(input,"name",110),email=field(input,"email",254).toLowerCase(),phone=field(input,"phone",30);
   const city=field(input,"city",100),state=field(input,"state",2),project=field(input,"project",150);
   const source=field(input,"source",20),stage=field(input,"stage",20),next=field(input,"next_contact",10),value=input.value_cents??null;
