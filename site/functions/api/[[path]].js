@@ -99,7 +99,10 @@ export async function onRequest({request,env,waitUntil}) {
     const editor=actor?.role==="editor";
     if(!post && /^foto\/[1-9]\d*$/.test(route)) {
       const row=await sql("SELECT CASE WHEN ?=1 THEN COALESCE(photo_previews.data,photos.data) ELSE photos.data END AS data FROM photos JOIN entries ON entries.id=photos.entry LEFT JOIN photo_previews ON photo_previews.photo=photos.id WHERE photos.id=? AND (published=1 OR ?=1)",url.searchParams.get("mini")==="1"?1:0,Number(route.slice(5)),actor?1:0).first();
-      return row?new Response(row.data,{headers:{...headers,"Content-Type":"image/webp"}}):fail("Foto indisponível",404);
+      if(!row)return fail("Foto indisponível",404);
+      // D1 returns BLOB values as number[]. Passing that array directly to Response
+      // serializes it as comma-separated text instead of returning the WebP bytes.
+      return new Response(new Uint8Array(row.data),{headers:{...headers,"Content-Type":"image/webp"}});
     }
     if(!ready) return fail("Acesso do escritório ainda não configurado.",503);
     if(post && route==="login") {

@@ -2,14 +2,16 @@ import {DatabaseSync} from "node:sqlite";
 import {onRequest} from "../functions/api/[[path]].js";
 export const sqlite=new DatabaseSync(":memory:");
 export const code=crypto.randomUUID();
+// D1 returns BLOB columns as ordinary arrays, rather than node:sqlite Uint8Arrays.
+const d1Row=row=>row&&Object.fromEntries(Object.entries(row).map(([key,value])=>[key,value instanceof Uint8Array?Array.from(value):value]));
 export const env={OFFICE_OWNER_EMAIL:"admin@example.org",ACTIVATION_CODE:code,DB:{
   prepare(query){
     const statement=()=>sqlite.prepare(query);
     let values=[];
     return {
       bind(...args){values=args.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x);return this},
-      first(){return statement().get(...values)},
-      all(){return {results:statement().all(...values)}},
+      first(){return d1Row(statement().get(...values))},
+      all(){return {results:statement().all(...values).map(d1Row)}},
       run(){return {meta:statement().run(...values)}}
     };
   },
