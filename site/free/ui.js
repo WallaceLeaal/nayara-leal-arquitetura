@@ -115,6 +115,36 @@ function element(tag,value){
   el.textContent=value;
   return el;
 }
+const categoryLabels=new Map([["residencial","Residencial"],["comercial","Comercial"],["interiores","Interiores"],["outros","Outros"]]);
+const filterGroup=document.querySelector(".portfolio-filters");
+let activeCategory="todos";
+function updateProjectFilter(){
+  const grid=document.querySelector(".project-grid");
+  if(!grid) return;
+  const projects=[...grid.querySelectorAll(".project")];
+  const empty=grid.nextElementSibling;
+  if(empty?.classList.contains("project-empty")) empty.hidden=projects.length>0 || !!filterGroup;
+  if(!filterGroup)return;
+  let visible=0;
+  for(const item of projects){
+    item.hidden=activeCategory!=="todos" && (item.dataset.category||"outros")!==activeCategory;
+    if(!item.hidden)visible++;
+  }
+  const status=document.querySelector(".filter-status");
+  status.hidden=false;
+  status.textContent=visible ? visible+(visible===1?" projeto":" projetos") : activeCategory==="todos" ? "O portfólio está em preparação." : "Nenhum projeto nesta categoria.";
+}
+if(filterGroup){
+  filterGroup.hidden=false;
+  for(const button of filterGroup.querySelectorAll("button")){
+    button.onclick=()=>{
+      activeCategory=button.dataset.filter;
+      for(const choice of filterGroup.querySelectorAll("button")) choice.setAttribute("aria-pressed",String(button===choice));
+      updateProjectFilter();
+    };
+  }
+  updateProjectFilter();
+}
 async function catalogue(){
   const grid=document.querySelector(".project-grid"),partners=document.querySelector("#partners");
   if(!grid && !partners) return;
@@ -135,13 +165,19 @@ async function catalogue(){
     } else if(item.kind==="projeto" && grid){
       const gallery=photos.filter(f=>f.entry===item.id);
       if(!gallery.length) continue;
-      const trigger=element("button",item.title);
+      const trigger=document.createElement("button");
+      trigger.type="button";
+      const category=categoryLabels.has(item.category)?item.category:"outros";
+      trigger.dataset.category=category;
+      const caption=document.createElement("span");caption.className="remote-caption";
+      const label=element("span",categoryLabels.get(category));label.className="remote-category";
+      caption.append(label,element("span",item.title));
       const cover=new Image();
       cover.alt=gallery[0].alt;
       cover.src="/api/foto/"+gallery[0].id+"?mini=1";
       cover.decoding="async";
       cover.loading="lazy";
-      trigger.prepend(cover);
+      trigger.append(cover,caption);
       trigger.className="project remote";
       grid.prepend(trigger);
       const modal=document.createElement("dialog");
@@ -170,5 +206,6 @@ async function catalogue(){
       };
     }
   }
+  updateProjectFilter();
 }
 catalogue().catch(()=>{});
