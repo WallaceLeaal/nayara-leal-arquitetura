@@ -16,17 +16,17 @@ Para a versão Next.js com MySQL, execute `npm run dev:next` na raiz ou `npm run
 
 1. Configure o D1 e as variáveis da tabela abaixo antes de iniciar o ambiente. Confira a grafia de `OFFICE_OWNER_EMAIL` com cuidado. Quem controla essa caixa postal poderá administrar a equipe.
 2. Abra `/area` no endereço definido em `RESET_ORIGIN`. Clique em **Esqueci minha senha** e informe o e-mail configurado. Nenhuma senha é gerada pelo desenvolvedor.
-3. Abra a mensagem do escritório em até 15 minutos, confira o domínio, siga o link e digite a nova senha duas vezes. Volte ao login e entre.
-4. Se o D1 já tinha uma conta na tabela `owner`, essa conta tem prioridade. Preserve o segredo original. As sessões antigas exigem novo login. Mudar a variável depois da criação não transfere a administração. Se o endereço estiver errado, suspenda o envio e revise o banco antes de prosseguir.
+3. Abra a mensagem do escritório em até 15 minutos, confira o domínio, siga o link e digite a nova senha duas vezes. No primeiro acesso externo, adicione a chave manual ao aplicativo autenticador em modo baseado em tempo. Guarde uma cópia privada separada da senha. Confirme os seis dígitos, salve e espere o próximo código para entrar.
+4. Se o D1 já tinha uma conta na tabela `owner`, essa conta tem prioridade. Preserve o segredo original. Sem autenticador configurado, use **Esqueci minha senha** uma vez para vinculá-lo. As sessões antigas exigem novo login. Mudar a variável depois da criação não transfere a administração. Se o endereço estiver errado, suspenda o envio e revise o banco antes de prosseguir.
 
 ### Convidar e remover pessoas
 
 1. No painel, expanda **Gerenciar acessos**. Preencha nome e e-mail e escolha o perfil. Somente o administrador vê a equipe e pode criar ou revogar convites.
 2. **Arquiteta** administra projetos e parceiros, publica e consulta métricas. **Colaborador** vê e edita todos os rascunhos de projetos e envia fotos. Não altera conteúdo publicado, remove fotos, publica, gerencia parceiros nem consulta métricas.
 3. Clique em **Enviar convite** e confira os dados antes de confirmar. O destinatário recebe um link de uso único válido por 24 horas. A conta pendente não pode usar recuperação para contornar o convite.
-4. A pessoa abre o link, define a própria senha e entra com o e-mail convidado. O perfil é decidido pelo servidor.
+4. A pessoa abre o link, define a própria senha, configura seu autenticador e entra com o e-mail convidado e um código novo. O perfil é decidido pelo servidor.
 5. Para interromper o acesso, clique em **Cancelar convite** ou **Desativar** e confirme. A desativação invalida sessões, senha e links daquela pessoa. Os projetos permanecem. Para trocar de perfil, desative e use **Preparar novo convite**. Confira o perfil e envie de novo.
-6. A lista mostra os últimos 20 eventos de convite, ativação e desativação em horário de Brasília. Não registra edições de conteúdo.
+6. A lista mostra os últimos 20 eventos em horário de Brasília, incluindo acessos, recusas e alterações de conteúdo. Os registros anteriores a 90 dias são limpos no próximo login bem-sucedido.
 
 
 O fluxo atende apenas `/area` no Cloudflare Pages com D1. O administrador local do Next.js com MySQL mantém seu próprio login. Sem configuração de envio, o login continua disponível e o botão de recuperação fica oculto.
@@ -36,12 +36,21 @@ O fluxo atende apenas `/area` no Cloudflare Pages com D1. O administrador local 
 Use Node.js 24 na raiz. Os testes da API usam SQLite em memória e simulam a entrega. Os testes de navegador exigem as dependências do site e Chromium.
 
 ```bash
-node --test site/tests/recovery.test.mjs
 npm run setup
+node --test site/tests/recovery.test.mjs site/tests/security.test.mjs
 (cd site && npx playwright install chromium)
 npm run build:free
 npm --prefix site run test:free
 ```
+
+### Segurança no Pages
+
+1. Em uma prévia isolada, confirme o endereço HTTPS. Em Cloudflare → Turnstile, crie um widget gerenciado limitado ao hostname exato. Guarde o segredo exclusivamente no servidor. Use outro widget e outro D1 para produção.
+2. Configure os vínculos e segredos no ambiente correspondente do Pages. Fora de localhost e loopback, o painel bloqueia o acesso se a origem, o Turnstile ou a chave do segundo fator não estiverem configurados. O site público continua acessível. Nenhum segredo deve entrar no Git.
+3. Gere MFA_KEY com um gerador seguro de 32 bytes aleatórios em hexadecimal minúsculo e guarde uma cópia em cofre separado. O banco contém as chaves TOTP cifradas com AES-GCM. Trocar a chave sem migrar os dados bloqueia contas já vinculadas. A recuperação de senha preserva o autenticador. Se um membro perder o dispositivo e a cópia, confirme a identidade fora do sistema antes de desativar e convidar de novo. Para o titular, restaure a cópia segura do autenticador. Não há recuperação automática do segundo fator por e-mail.
+4. Teste a prévia com os serviços reais antes de publicar. Confira no painel da Cloudflare o consumo de CPU do PBKDF2-SHA256 de 600 mil iterações, inclusive no primeiro login de uma conta antiga. Verifique se a entrega pelo Resend funciona com seu domínio. Não compartilhe banco nem segredos com branches de terceiros.
+5. Confira os eventos em **Gerenciar acessos**. Após cinco falhas para o mesmo endereço em dez minutos, o sistema tenta avisar o titular pelo Resend, no máximo uma vez a cada 30 minutos no escritório. O limite é de 12 tentativas por IP e 10 por endereço em dez minutos. Um sucesso limpa o contador de tentativas do endereço. Sessões expiram após 30 minutos sem atividade no servidor ou oito horas no total.
+6. Verifique D1 → Time Travel antes de mudanças. O teste automatizado usa apenas uma cópia local descartável. Uma restauração real pode reativar contas, links e sessões. Restrinja o painel antes da operação, invalide sessões e links e revise permissões, fatores e desligamentos antes de liberar. Nunca faça um ensaio sobrescrevendo produção.
 
 ### Configuração por ambiente
 
@@ -49,12 +58,15 @@ npm --prefix site run test:free
 | --- | --- |
 | `DB` | Vínculo D1, isolado por ambiente |
 | `OFFICE_OWNER_EMAIL` | E-mail privado do administrador inicial, definido somente no servidor |
+| `MFA_KEY` | Segredo independente de 64 caracteres hexadecimais minúsculos |
+| `TURNSTILE_SITE_KEY` | Chave pública do widget |
+| `TURNSTILE_SECRET` | Segredo do mesmo widget |
 | `ACTIVATION_CODE` | Segredo existente do ambiente. Preserve o valor usado na ativação |
 | `RESEND_API_KEY` | Segredo com permissão de envio, somente no servidor |
 | `RESEND_FROM` | E-mail simples. Para testes use `onboarding@resend.dev`. Em produção use remetente de domínio verificado |
 | `RESET_ORIGIN` | Origem pública HTTPS fixa de confiança, sem caminho nem barra final, como `https://escritorio.example.org` |
 
-No Codespaces, o segredo disponível para Node não é automaticamente um vínculo do Wrangler. Use `site/.dev.vars` local ignorado pelo Git com os cinco valores de texto acima, um por linha no formato `NOME=valor`. Não exponha a chave em comandos, prints ou logs. Para usar a chave já cadastrada, execute o bloco abaixo na raiz **somente no Codespaces de teste**, com a porta 8790 privada. Substitua `substitua@example.org` pelo e-mail da conta Resend antes de executar. Ele cria um arquivo novo com permissões restritas e recusa sobrescrever um arquivo existente.
+No Codespaces, o segredo disponível para Node não é automaticamente um vínculo do Wrangler. Use `site/.dev.vars` local ignorado pelo Git com os oito valores de texto acima, um por linha no formato `NOME=valor`. Não exponha a chave em comandos, prints ou logs. Para usar a chave já cadastrada, execute o bloco abaixo na raiz **somente no Codespaces de teste**, com a porta 8790 privada. O exemplo exige TURNSTILE_SITE_KEY e TURNSTILE_SECRET nas variáveis do Codespace para o host encaminhado. Substitua `substitua@example.org` pelo e-mail da conta Resend antes de executar. Ele cria um arquivo novo com permissões restritas e recusa sobrescrever um arquivo existente.
 
 ```bash
 node --input-type=module <<'NODE'
@@ -62,7 +74,11 @@ import {writeFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 const {RESEND_API_KEY,CODESPACE_NAME,GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}=process.env;
 if(!RESEND_API_KEY?.startsWith("re_") || !CODESPACE_NAME || !GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) throw Error("Confira o Codespace e o segredo.");
+if(!process.env.TURNSTILE_SITE_KEY || !process.env.TURNSTILE_SECRET) throw Error("Configure o Turnstile de teste.");
 const values = {
+  MFA_KEY:randomBytes(32).toString("hex"),
+  TURNSTILE_SITE_KEY:process.env.TURNSTILE_SITE_KEY,
+  TURNSTILE_SECRET:process.env.TURNSTILE_SECRET,
   OFFICE_OWNER_EMAIL:"substitua@example.org",
   ACTIVATION_CODE:randomBytes(32).toString("hex"),
   RESEND_API_KEY,

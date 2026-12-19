@@ -1,3 +1,4 @@
+import {enrollment} from "./security.mjs";
 import {allow, recoveryOrigin, send, randomToken, emailPattern} from "./recovery.mjs";
 
 export const teamSchema = [
@@ -14,7 +15,7 @@ export const teamSchema = [
 
 export async function ensureOwner(sql,env) {
   const email=normalize(env.OFFICE_OWNER_EMAIL);
-  if(email) await sql(`INSERT OR IGNORE INTO accounts(email,name,role,salt)
+  if(email && !await sql("SELECT 1 FROM accounts WHERE role='owner'").first()) await sql(`INSERT OR IGNORE INTO accounts(email,name,role,salt)
     VALUES(?,'Administrador','owner',?)`,email,crypto.randomUUID()).run();
 }
 
@@ -24,7 +25,7 @@ export function normalize(value) {
   return email.length<=254 && emailPattern.test(email) ? email : "";
 }
 
-export async function teamAction({route,request,actor,sql,env,now,derive,hash,json,fail,cookie}) {
+export async function teamAction({mfa,route,request,actor,sql,env,now,derive,hash,json,fail,cookie}) {
   const input=await request.json().catch(()=>null);
   if(!input) return fail("Pedido inválido.");
   const audit=(action,target)=>sql("INSERT INTO access_events(at,actor,action,target) VALUES(?,?,?,?)",now,actor.email,action,target);
@@ -35,12 +36,16 @@ export async function teamAction({route,request,actor,sql,env,now,derive,hash,js
     if(typeof password!=="string" || password.length<14 || password.length>128) return fail("Use de 14 a 128 caracteres.");
     const digest=await hash(token);
     const valid="invitation=? AND expires>? AND disabled=0 AND verifier IS NULL AND role!='owner'";
-    if(!await sql("SELECT 1 FROM accounts WHERE "+valid,digest,now).first()) return invalid();
+    const invited=await sql("SELECT email FROM accounts WHERE "+valid,digest,now).first();
+    if(!invited) return invalid();
     const salt=crypto.randomUUID();
+    const factors=await enrollment({env,sql,now,mfa},invited.email,digest,input,salt);
+    if(!factors) return fail("Confira o código do autenticador.");
     const verifier=await derive(password,salt,env.ACTIVATION_CODE);
     const [result]=await env.DB.batch([
       sql("UPDATE accounts SET salt=?, verifier=?, invitation=NULL, expires=NULL WHERE "+valid,
         salt,verifier,digest,Math.floor(Date.now()/1000)),
+      ...factors,
       sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,email,'Ativação',email FROM accounts WHERE salt=?",now,salt)
     ]);
     return result.meta.changes ? json(true,200,cookie("",0)) : invalid();
@@ -53,7 +58,8 @@ export async function teamAction({route,request,actor,sql,env,now,derive,hash,js
       sql(`UPDATE accounts SET disabled=1, invitation=NULL, expires=NULL, verifier=NULL
         WHERE email=? AND role!='owner' AND disabled=0`,email),
       sql(`INSERT INTO access_events(at,actor,action,target) SELECT ?,?,'Desativação',? WHERE changes()=1`,now,actor.email,email),
-      sql("DELETE FROM logins WHERE account_salt IN (SELECT salt FROM accounts WHERE email=? AND disabled=1)",email),
+      sql("DELETE FROM factors WHERE email=? AND EXISTS(SELECT 1 FROM accounts WHERE email=? AND disabled=1)",email,email),
+      sql("DELETE FROM office_sessions WHERE account_salt IN (SELECT salt FROM accounts WHERE email=? AND disabled=1)",email),
       sql("DELETE FROM reset_links WHERE owner_salt IN (SELECT salt FROM accounts WHERE email=? AND disabled=1)",email)
     ]);
     return result.meta.changes ? json(true) : fail("Conta indisponível.",409);

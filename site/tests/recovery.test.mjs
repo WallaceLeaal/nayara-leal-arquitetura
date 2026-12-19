@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {env, sqlite, code} from "../free/test-db.mjs";
 import {onRequest} from "../functions/api/[[path]].js";
 
-const origin="https://office.example.org";
+const origin="https://localhost";
 const email="admin@example.org";
 const password=crypto.randomUUID();
 const replacement=crypto.randomUUID();
@@ -31,7 +31,7 @@ beforeEach(async()=>{
     return Response.json({id:"mock"});
   };
   await api("estado");
-  for (const table of ["logins","reset_links","reset_limits","access_events"])
+  for (const table of ["office_sessions","reset_links","reset_limits","access_events"])
     sqlite.exec("DELETE FROM "+table);
   sqlite.exec("DELETE FROM accounts WHERE role!='owner'; UPDATE accounts SET verifier=NULL WHERE role='owner'");
   const token=await link();
@@ -215,7 +215,7 @@ test("a conta antiga prevalece e o primeiro e-mail configurado não pode substit
   sqlite.exec("INSERT INTO owner SELECT 1,email,salt,verifier FROM accounts WHERE role='owner'; DELETE FROM accounts");
   try {
     for(const query of teamSchema) sqlite.exec(query);
-    await ensureOwner((query,...args)=>env.DB.prepare(query).bind(...args),{OFFICE_OWNER_EMAIL:member.email});
+    await ensureOwner((query,...args)=>args.length ? env.DB.prepare(query).bind(...args) : env.DB.prepare(query),{OFFICE_OWNER_EMAIL:member.email});
     await signIn();
     assert.equal(sqlite.prepare("SELECT count(*) n FROM accounts").get().n,1);
     const token=await link();

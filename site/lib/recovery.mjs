@@ -1,3 +1,4 @@
+import {enrollment} from "./security.mjs";
 // Only the Pages Function imports this module. Never include it in the static build.
 const lifetime = 15 * 60;
 const validToken = /^[a-f0-9]{64}$/;
@@ -103,13 +104,17 @@ export async function recover(ctx) {
   const owner=await sql("SELECT email,salt FROM accounts WHERE disabled=0 AND salt IN (SELECT owner_salt FROM reset_links WHERE digest=? AND expires>?)",digest,now).first();
   if(!owner) return invalid();
   const salt = crypto.randomUUID();
+  const factors=await enrollment(ctx,owner.email,digest,body,salt);
+  if(!factors) return fail("Confira o código do autenticador.");
   const verifier = await derive(password,salt,env.ACTIVATION_CODE);
   // D1 batch is transactional. Only the winning request can set this fresh salt.
   const changed = "EXISTS(SELECT 1 FROM accounts WHERE disabled=0 AND salt=?)";
   const [result] = await env.DB.batch([
     sql("UPDATE accounts SET salt=?, verifier=? WHERE disabled=0 AND salt=? AND EXISTS("+active+")",
       salt,verifier,owner.salt,digest,owner.salt,Math.floor(Date.now()/1000)),
-    sql("DELETE FROM logins WHERE account_salt=? AND "+changed,owner.salt,salt),
+    ...factors,
+    sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,email,'Troca de senha',email FROM accounts WHERE salt=?",now,salt),
+    sql("DELETE FROM office_sessions WHERE account_salt=? AND "+changed,owner.salt,salt),
     sql("DELETE FROM reset_links WHERE owner_salt=? AND "+changed,owner.salt,salt)
   ]);
   if (!result.meta.changes) return invalid();

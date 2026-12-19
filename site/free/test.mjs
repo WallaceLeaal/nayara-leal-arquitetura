@@ -1,3 +1,4 @@
+import {testSecondFactor} from "./test-security.mjs";
 import {testRecovery} from "./test-recovery.mjs";
 import {firstLogin} from "./test-team.mjs";
 import {handle,code} from "./test-db.mjs";
@@ -106,6 +107,9 @@ try {
   assert.equal(await api("painel"),401);
   console.log("OK painel, imagens, parceiros, cliques e sessão");
   await testRecovery(page,url);
+  await go("#exit");
+  await page.locator("#login").waitFor();
+  await testSecondFactor(page,url);
 } finally {
   await browser.close();
   server.close();

@@ -77,3 +77,4 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 .studio #invite{max-width:34rem;grid-template-columns:minmax(0,1fr)}
 .studio #events{line-height:1.8;padding-left:1.4rem}
 .studio #identity{overflow-wrap:anywhere}
+.studio #setup-key{display:block;padding:1rem;background:var(--sand);overflow-wrap:anywhere;user-select:all;margin-bottom:1rem}.studio #enroll{min-width:0}

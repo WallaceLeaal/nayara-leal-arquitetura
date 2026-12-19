@@ -106,6 +106,7 @@ for (const [i,p] of projects.entries()) {
 await page("/privacidade","Privacidade | Nayara Leal","Como tratamos os dados de navegação e de contato.",start+`<article class="portfolio-detail"><h1>Privacidade</h1>
 <h2>Visitas ao site</h2><p>O site de Nayara Leal apresenta serviços e projetos de arquitetura. Você pode navegar sem cadastro. A hospedagem da Cloudflare pode processar dados técnicos como endereço IP, navegador, horário e página solicitada para entregar o conteúdo e proteger o serviço. Consulte a <a href="https://www.cloudflare.com/privacypolicy/">política da Cloudflare</a>.</p>
 <h2>Contato e dados pessoais</h2><p>Somamos páginas vistas, visitas estimadas e cliques no WhatsApp, Instagram e Google Maps por dia. A aba guarda apenas o horário da última página durante a sessão. Esses contadores não registram nome, telefone, IP ou identificador de visitante. O painel usa um cookie de sessão para a administração. Não recebemos o conteúdo das conversas pelos contadores. Os links de contato abrem serviços externos, sujeitos às políticas do WhatsApp e do Instagram. Se você enviar uma mensagem, a Nayara usa os dados fornecidos para responder e tratar do seu projeto. Evite enviar documentos pessoais no primeiro contato.</p>
+<h2>Área do escritório</h2><p>A equipe usa o Turnstile da Cloudflare para verificar acessos e o Resend para enviar convites, recuperação e alertas. O histórico restrito registra ações, horários, contas e tentativas recusadas. Registros com mais de 90 dias são removidos no próximo login bem-sucedido.</p>
 <p>Para perguntar sobre seus dados, pedir acesso, correção ou exclusão, ou solicitar a revisão de uma imagem publicada, use os canais de contato abaixo.</p></article></section>`);
 await page("/termos","Termos de uso | Nayara Leal","Informações sobre o portfólio e as solicitações de orçamento.",start+`<article class="portfolio-detail"><h1>Termos de uso</h1>
 <p>O portfólio apresenta referências de arquitetura e interiores. As imagens podem incluir representações digitais e não substituem um projeto técnico para execução de obra.</p>
@@ -117,7 +118,7 @@ if(routes.length) await save("sitemap.xml",'<urlset xmlns="http://www.sitemaps.o
 await save("_headers",`/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 `);
 console.log(output,projects.length,"projetos",phone ? "WhatsApp ativo" : "sem WhatsApp");
