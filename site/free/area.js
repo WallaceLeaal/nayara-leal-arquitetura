@@ -130,6 +130,7 @@ function signedOut() {
   $("office").hidden=true;
   data=null;
   crmContacts=null;crmId=null;crmEpoch++;
+  clearOperations();
   for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
   $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-history-panel").hidden=true;
   selected=null;
@@ -247,17 +248,20 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",crm:"CRM e clientes",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
 function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance"].includes(next)&&data.actor.role==="editor"))next="overview";
   if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value=""}}
   view=next;
   $("view-title").textContent=viewTitles[next];
   $("overview").hidden=next!=="overview";
   $("crm").hidden=next!=="crm";
   if(next==="crm")renderCrm();
+  $("works").hidden=next!=="works";$("finance").hidden=next!=="finance";
+  if(next==="works"){selectWork(workId);renderWorks()}
+  if(next==="finance"){selectFinance(financeId);renderFinance()}
   $("audience").hidden=data.actor.role==="editor"||!["overview","audience"].includes(next);
   $("content").hidden=!["projects","partners"].includes(next);
   $("team").hidden=next!=="team";if(next==="team")$("team").open=true;
@@ -330,8 +334,12 @@ async function refresh(id){
   $("identity").textContent=data.actor.name+" · "+roles[data.actor.role];
   $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
   $("crm-overview").hidden=editor;
+  $("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
   if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
   if(!data)return;
+  if(!editor){try{await loadOperations()}catch(error){ops=null;$("notice").textContent=error.message}}else clearOperations();
+  if(!data)return;
+  summarizeOperations();
   renderCrmSummary();
   $("nav-team").hidden=data.actor.role!=="owner";$("nav-admin").hidden=data.actor.role!=="owner";
   renderTeam();
@@ -662,3 +670,120 @@ $("crm-delete").onclick=run(async()=>{
     $("notice").textContent="Contato excluído.";
   }finally{busy=false}
 });
+
+
+// Private works and financial records. This state is cleared when the session ends.
+let ops=null,workId=null,financeId=null;
+const workLabels={planejamento:"Planejamento","em-andamento":"Em andamento",pausada:"Pausada",concluida:"Concluída",arquivada:"Arquivada"};
+const dateLabel=value=>value?value.split("-").reverse().join("/"):"Sem data";
+function clearOperations(){
+  ops=null;workId=null;financeId=null;
+  for(const item of ["work-list","task-list","work-kpis","finance-list","finance-kpis","operations-kpis"])$(item).replaceChildren();
+  for(const form of ["work-form","task-form","finance-form"])$(form).reset();
+  $("work-form").elements.client.replaceChildren(new Option("Sem vínculo",""));
+  $("finance-form").elements.work.replaceChildren(new Option("Sem vínculo",""));
+  $("work-search").value="";$("work-tasks").hidden=true;
+}
+async function loadOperations(){
+  const session=data;
+  const [works,finance]=await Promise.all([request("obras"),request("financeiro")]);
+  if(data!==session||!data)return;
+  ops={...works,entries:finance.entries};
+}
+function optionList(select,items,empty,selected=""){
+  select.replaceChildren(new Option(empty,""));
+  for(const [value,label] of items)select.append(new Option(label,value));
+  if(selected&&!items.some(([key])=>key===selected))select.append(new Option("Vínculo não disponível",selected));
+  select.value=selected;
+}
+function operationKpis(target,values){
+  $(target).replaceChildren();
+  for(const [label,value] of values){const card=text("div",label);card.className="kpi";card.append(text("strong",value));$(target).append(card)}
+}
+function summarizeOperations(){
+  if(!ops){$("operations-kpis").replaceChildren(text("p","Dados de gestão indisponíveis."));return}
+  const today=crmDay(),month=today.slice(0,7);
+  const paid=ops.entries.filter(e=>e.paid_date.startsWith(month));
+  const balance=paid.reduce((s,e)=>s+(e.kind==="receita"?1:-1)*e.amount_cents,0);
+  operationKpis("operations-kpis",[
+    ["Obras em andamento",format(ops.works.filter(w=>w.status==="em-andamento").length)],
+    ["Etapas atrasadas",format(ops.tasks.filter(t=>!t.done&&t.due_date&&t.due_date<today&&ops.works.some(w=>w.id===t.work&&!["concluida","arquivada"].includes(w.status))).length)],
+    ["Saldo realizado do mês",crmMoney(balance)],
+    ["Receitas em aberto",crmMoney(ops.entries.filter(e=>e.kind==="receita"&&!e.paid_date).reduce((s,e)=>s+e.amount_cents,0))]
+  ]);
+}
+function selectWork(id){
+  const item=ops?.works.find(w=>w.id===id),form=$("work-form");workId=item?.id||null;
+  form.reset();
+  optionList(form.elements.client,(crmContacts||[]).map(c=>[c.id,c.name]),"Sem vínculo",item?.client||"");
+  if(item)for(const key of ["title","city","status","start_date","due_date","notes"])form.elements[key].value=item[key];
+  $("work-form-title").textContent=item?"Editar obra":"Nova obra";
+  $("work-tasks").hidden=!item;$("task-form").reset();$("task-form").hidden=item?.status==="arquivada";
+  renderTasks();
+}
+function renderTasks(){
+  const list=$("task-list");list.replaceChildren();
+  const tasks=ops?.tasks.filter(t=>t.work===workId)||[],work=ops?.works.find(w=>w.id===workId);
+  const complete=tasks.filter(t=>t.done).length;
+  $("work-progress").textContent=complete+" de "+tasks.length+" etapas concluídas";
+  $("work-progress-bar").value=tasks.length?complete/tasks.length*100:0;
+  for(const task of tasks){
+    const row=document.createElement("div");row.className="management-row";
+    const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.checked=!!task.done;box.disabled=work?.status==="arquivada";
+    label.append(box,text("span",task.title+" · "+dateLabel(task.due_date)));
+    box.onchange=async()=>{if(busy){box.checked=!!task.done;return}box.disabled=true;busy=true;try{await request("obras-etapa",{id:task.id,done:box.checked});await loadOperations();if(data){renderWorks();summarizeOperations()}}catch(e){box.checked=!!task.done;$("notice").textContent=e.message}finally{busy=false;box.disabled=false}};
+    const remove=text("button","Excluir etapa");remove.type="button";remove.className="office-danger";remove.disabled=work?.status==="arquivada";
+    remove.onclick=run(async()=>{if(busy||!confirm("Excluir esta etapa?"))return;busy=true;try{await request("obras-remover-etapa",{id:task.id});await loadOperations();if(data){renderWorks();summarizeOperations()}}finally{busy=false}});
+    row.append(label,remove);list.append(row);
+  }
+}
+function renderWorks(){
+  const list=$("work-list");list.replaceChildren();$("work-save").disabled=!ops;
+  if(!ops){list.append(text("p","Não foi possível carregar as obras."));return}
+  const today=crmDay();
+  operationKpis("work-kpis",[["Obras ativas",format(ops.works.filter(w=>!["concluida","arquivada"].includes(w.status)).length)],["Em andamento",format(ops.works.filter(w=>w.status==="em-andamento").length)],["Prazos vencidos",format(ops.works.filter(w=>w.due_date&&w.due_date<today&&!["concluida","arquivada"].includes(w.status)).length)],["Concluídas",format(ops.works.filter(w=>w.status==="concluida").length)]]);
+  const search=$("work-search").value.trim().toLocaleLowerCase("pt-BR");
+  for(const w of ops.works){
+    const client=crmContacts?.find(c=>c.id===w.client)?.name||"";
+    if(![w.title,w.city,client].join(" ").toLocaleLowerCase("pt-BR").includes(search))continue;
+    const tasks=ops.tasks.filter(t=>t.work===w.id),button=text("button",w.title);button.type="button";button.setAttribute("aria-pressed",String(w.id===workId));
+    button.append(text("small",[workLabels[w.status],client,w.city,dateLabel(w.due_date),tasks.filter(t=>t.done).length+"/"+tasks.length+" etapas"].filter(Boolean).join(" · ")));
+    button.onclick=()=>{if(!busy){selectWork(w.id);renderWorks()}};list.append(button);
+  }
+  if(!list.children.length)list.append(text("p","Nenhuma obra encontrada."));
+  renderTasks();
+}
+function selectFinance(id){
+  const item=ops?.entries.find(e=>e.id===id),form=$("finance-form");financeId=item?.id||null;
+  form.reset();optionList(form.elements.work,(ops?.works||[]).map(w=>[w.id,w.title]),"Sem vínculo",item?.work||"");
+  if(item){for(const key of ["kind","description","category","due_date","paid_date"])form.elements[key].value=item[key];form.elements.amount.value=(item.amount_cents/100).toFixed(2)}
+  $("finance-form-title").textContent=item?"Editar lançamento":"Novo lançamento";$("finance-delete").hidden=!item;
+}
+function renderFinance(){
+  const list=$("finance-list"),month=$("finance-month").value||crmDay().slice(0,7),filter=$("finance-filter").value,today=crmDay();list.replaceChildren();$("finance-save").disabled=!ops;
+  if(!ops){list.append(text("p","Não foi possível carregar lançamentos."));return}
+  const due=ops.entries.filter(e=>e.due_date.startsWith(month)),paid=ops.entries.filter(e=>e.paid_date.startsWith(month));
+  const total=(rows,kind)=>rows.filter(e=>e.kind===kind).reduce((sum,e)=>sum+e.amount_cents,0);
+  const open=due.filter(e=>!e.paid_date);
+  operationKpis("finance-kpis",[["Recebido",crmMoney(total(paid,"receita"))],["Pago",crmMoney(total(paid,"despesa"))],["Saldo realizado",crmMoney(total(paid,"receita")-total(paid,"despesa"))],["A receber",crmMoney(total(open,"receita"))],["A pagar",crmMoney(total(open,"despesa"))]]);
+  for(const e of ops.entries.filter(e=>e.due_date.startsWith(month)||e.paid_date.startsWith(month))){
+    const state=e.paid_date?"paid":e.due_date<today?"late":"open";
+    if(filter&&state!==filter)continue;
+    const button=text("button",e.description+" · "+crmMoney(e.amount_cents));button.type="button";button.setAttribute("aria-pressed",String(e.id===financeId));
+    button.append(text("small",[e.kind==="receita"?"Receita":"Despesa",e.category,state==="paid"?"Quitado "+dateLabel(e.paid_date):state==="late"?"Vencido "+dateLabel(e.due_date):"Vence "+dateLabel(e.due_date)].join(" · ")));
+    button.onclick=()=>{if(!busy){selectFinance(e.id);renderFinance()}};list.append(button);
+  }
+  if(!list.children.length)list.append(text("p","Nenhum lançamento neste período."));
+}
+$("work-search").oninput=renderWorks;
+$("work-new").onclick=()=>{if(!busy){selectWork();renderWorks();$("work-form").elements.title.focus()}};
+$("work-form").onsubmit=run(async()=>{if(busy||!ops||!data)return;busy=true;try{const fields=Object.fromEntries(new FormData($("work-form")));if(workId)fields.id=workId;const result=await request("obras-salvar",fields);await loadOperations();if(data){selectWork(result.id);renderWorks();summarizeOperations();$("notice").textContent="Obra salva."}}finally{busy=false}});
+$("task-form").onsubmit=run(async()=>{if(busy||!workId||!data)return;busy=true;try{await request("obras-tarefa",{...Object.fromEntries(new FormData($("task-form"))),work:workId});await loadOperations();if(data){$("task-form").reset();renderWorks();summarizeOperations();$("notice").textContent="Etapa adicionada."}}finally{busy=false}});
+$("finance-month").value=crmDay().slice(0,7);
+$("finance-month").onchange=renderFinance;$("finance-filter").onchange=renderFinance;
+$("finance-new").onclick=()=>{if(!busy){selectFinance();renderFinance();$("finance-form").elements.description.focus()}};
+$("finance-form").onsubmit=run(async()=>{if(busy||!ops||!data)return;busy=true;try{const fields=Object.fromEntries(new FormData($("finance-form")));fields.amount_cents=Math.round(Number(fields.amount)*100);delete fields.amount;if(financeId)fields.id=financeId;const result=await request("financeiro-salvar",fields);await loadOperations();if(data){$("finance-month").value=fields.due_date.slice(0,7);selectFinance(result.id);renderFinance();summarizeOperations();$("notice").textContent="Lançamento salvo."}}finally{busy=false}});
+$("finance-delete").onclick=run(async()=>{if(busy||!financeId||!data||!confirm("Excluir permanentemente este lançamento?"))return;busy=true;try{await request("financeiro-excluir",{id:financeId});await loadOperations();if(data){selectFinance();renderFinance();summarizeOperations();$("notice").textContent="Lançamento excluído."}}finally{busy=false}});
+
+$("open-works").onclick=()=>{if(discardPending())showView("works",true)};
+$("open-finance").onclick=()=>{if(discardPending())showView("finance",true)};
