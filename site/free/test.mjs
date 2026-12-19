@@ -58,6 +58,13 @@ try {
     await page.waitForURL("**/portfolio");
     await check();
     assert.equal(await page.locator(".project").count(),3);
+    await page.getByRole("button",{name:"Interiores",exact:true}).click();
+    assert.equal(await page.locator(".project:visible").count(),1);
+    await page.getByRole("button",{name:"Comercial",exact:true}).click();
+    assert.equal(await page.locator(".project:visible").count(),0);
+    assert.equal(await page.locator(".filter-status").textContent(),"Nenhum projeto nesta categoria.");
+    await page.getByRole("button",{name:"Todos",exact:true}).click();
+    assert.equal(await page.locator(".project:visible").count(),3);
     await page.locator(".project").first().click();
     await page.locator(".zoom").first().click();
     assert.ok(await page.locator("dialog").isVisible());
@@ -79,6 +86,7 @@ try {
   assert.equal(await api("ativar",{code,password:crypto.randomUUID()}),403);
   await go("#nav-projects");
   await page.fill("[name=title]","Casa teste");
+  await page.selectOption("[name=category]","comercial");
   await page.locator("#media").waitFor();
   const wide=await page.evaluate(()=>{
     const canvas=document.createElement("canvas");canvas.width=4000;canvas.height=2000;
@@ -93,6 +101,7 @@ try {
   await page.locator("#pending-photos [name=alt]").nth(1).fill("Segunda foto");
   await go("#save");
   await page.locator("#pictures img").nth(1).waitFor();
+  assert.equal(await page.locator("[name=category]").inputValue(),"comercial");
   const visitor=await browser.newPage();
   visitor.setDefaultTimeout(4500);
   assert.equal((await visitor.request.get(url+"/api/foto/1")).status(),404);
@@ -100,12 +109,19 @@ try {
   await page.getByText("Voltar a rascunho",{exact:true}).waitFor();
   await visitor.goto(url);
   assert.match(await visitor.locator(".remote img").getAttribute("src"),/\?mini=1$/);
+  await visitor.goto(url+"/portfolio");
+  await visitor.locator(".remote[data-category=comercial]").waitFor();
+  await visitor.getByRole("button",{name:"Residencial",exact:true}).click();
+  assert.ok(!await visitor.locator(".remote").isVisible());
+  await visitor.getByRole("button",{name:"Comercial",exact:true}).click();
+  assert.equal(await visitor.locator(".project:visible").count(),1);
   await visitor.locator(".remote").click();
   assert.deepEqual(await visitor.locator("dialog img").nth(1).evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[3200,1600]);
   await visitor.locator("dialog img").evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
   await go("#publish");
   await page.getByText("Publicar no site",{exact:true}).waitFor();
   assert.equal((await visitor.request.get(url+"/api/foto/1")).status(),404);
+  await visitor.goto(url);
   await go("#nav-partners");
   await go("#add");
   await page.fill("[name=title]","Parceiro de teste");
