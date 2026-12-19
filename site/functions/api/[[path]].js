@@ -1,3 +1,6 @@
+import {operationsSchema,operationsAction} from "../../lib/operations.mjs";
+import {submitLead} from "../../lib/lead.mjs";
+import {categoryFor,ensureProjectCategory} from "../../lib/catalogue.mjs";
 import {crmSchema,crmAction} from "../../lib/crm.mjs";
 import {unpackPhoto,PACKED_MAX,LEGACY_MAX} from "../../lib/photo.mjs";
 import {policy,alertOwner,verifyChallenge,readLimited,securitySchema,setup,verifyFactor} from "../../lib/security.mjs";
@@ -11,7 +14,8 @@ const ddl = [
   "CREATE TABLE IF NOT EXISTS counts(day TEXT, kind TEXT, n INTEGER, PRIMARY KEY(day,kind))",
   ...teamSchema,
   ...crmSchema,
-  "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0)",
+  ...operationsSchema,
+  "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0, category TEXT NOT NULL DEFAULT 'outros')",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
   "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)",
   "CREATE TABLE IF NOT EXISTS photo_previews(photo INTEGER PRIMARY KEY, data BLOB NOT NULL)",
@@ -45,7 +49,7 @@ export async function onRequest({request,env,waitUntil}) {
     if(!db) return fail("Banco ainda não conectado.",503);
     if(!initialized.has(db)) {
       await db.batch(ddl.map(statement=>db.prepare(statement)));
-
+      await ensureProjectCategory(db);
       initialized.add(db);
     }
     const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s);
@@ -69,8 +73,16 @@ export async function onRequest({request,env,waitUntil}) {
       const photos=await list("SELECT p.id,p.entry,p.alt FROM photos p JOIN entries e ON e.id=p.entry WHERE e.published=1 ORDER BY p.id");
       return json({entries,photos});
     }
+    if(!post && /^projeto\/[1-9]\d*$/.test(route)) {
+      const id=Number(route.slice(8));
+      if(!Number.isSafeInteger(id))return fail("Projeto indisponível.",404);
+      const project=await sql("SELECT id,title,detail,category,link FROM entries WHERE id=? AND kind='projeto' AND published=1",id).first();
+      if(!project)return fail("Projeto indisponível.",404);
+      return json({project,photos:await list("SELECT id,alt FROM photos WHERE entry=? ORDER BY id",id)});
+    }
     const secret=env.ACTIVATION_CODE;
     const ready=configured && typeof secret==="string" && secret.length>=24;
+    if(route==="orcamento" && !post) return json({ready,siteKey:ready&&challenge?env.TURNSTILE_SITE_KEY:null});
     if(route==="estado" && !post) {
       if(ready && env.OFFICE_OWNER_EMAIL) await ensureOwner(sql,env);
       return json({ready,mfa,siteKey:challenge?env.TURNSTILE_SITE_KEY:null,recovery:ready && !!recoveryOrigin(env)});
@@ -84,6 +96,10 @@ export async function onRequest({request,env,waitUntil}) {
       try{body=JSON.parse(new TextDecoder().decode(bytes))}catch{return fail("Pedido inválido.")}
       if(!body || typeof body!=="object" || Array.isArray(body)) return fail("Pedido inválido.");
       request=new Request(request.url,{method:"POST",headers:request.headers,body:bytes});
+    }
+    if(post && route==="orcamento"){
+      if(!ready)return fail("Formulário indisponível. Use o WhatsApp.",503);
+      return await submitLead({request,env,sql,db,now,hash,json,fail,challenge,verifyChallenge});
     }
     if(post && challenge && ["login","recuperar-senha"].includes(route) && !await verifyChallenge(env,request,route))
       return fail("Repita a verificação de segurança.",403);
@@ -144,6 +160,7 @@ export async function onRequest({request,env,waitUntil}) {
     if(post && ["aceitar-convite","convidar","desativar"].includes(route))
       return await teamAction({mfa,route,request,actor,sql,env,now,derive,hash,json,fail,cookie});
     if(!actor) return fail("Entre para acessar o painel.",401);
+    if(route==="obras"||route.startsWith("obras-")||route==="financeiro"||route.startsWith("financeiro-"))return await operationsAction({route,post,request,actor,sql,list,db,now,json,fail});
     if(route==="crm"||route.startsWith("crm-"))return await crmAction({route,post,request,url,actor,sql,list,db,now,json,fail});
     if(!post && route==="painel") return json({
       actor,
@@ -185,14 +202,16 @@ export async function onRequest({request,env,waitUntil}) {
       const title=clean(input.title,110), detail=clean(input.detail,800), link=clean(input.link,300);
       if(editor && input.kind!=="projeto") return fail("Acesso restrito.",403);
       if(!title || !["projeto","parceiro"].includes(input.kind)) return fail("Confira o nome e o tipo.");
+      let category;
+      try {category=categoryFor(input.kind,input.category)}catch(error){return fail(error.message)}
       if(link && !URL.canParse(link)) return fail("URL inválida.");
       if(link && new URL(link).protocol!=="https:") return fail("Use um link HTTPS.");
       if(id) {
-        const updated=await sql("UPDATE entries SET title=?,detail=?,link=? WHERE id=? AND kind=? AND (?=0 OR published=0)",title,detail,link,id,input.kind,editor?1:0).run();
+        const updated=await sql("UPDATE entries SET title=?,detail=?,link=?,category=COALESCE(?,category) WHERE id=? AND kind=? AND (?=0 OR published=0)",title,detail,link,category,id,input.kind,editor?1:0).run();
         if(!updated.meta.changes) return fail("Projeto indisponível para edição.",403);
       }
       else {
-        const row=await sql("INSERT INTO entries(kind,title,detail,link) VALUES(?,?,?,?) RETURNING id",input.kind,title,detail,link).first();
+        const row=await sql("INSERT INTO entries(kind,title,detail,link,category) VALUES(?,?,?,?,?) RETURNING id",input.kind,title,detail,link,category??"outros").first();
         await audit("Criação de "+input.kind,row.id).run();
         return json(row);
       }

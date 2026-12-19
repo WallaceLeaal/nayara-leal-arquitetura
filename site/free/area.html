@@ -29,6 +29,8 @@
     <p class="nav-caption">ESCRITÓRIO</p>
     <button type="button" data-view="overview" id="nav-overview"><span aria-hidden="true">▦</span> Visão geral</button>
     <button type="button" data-view="crm" id="nav-crm"><span aria-hidden="true">◎</span> CRM e clientes</button>
+    <button type="button" data-view="works" id="nav-works"><span aria-hidden="true">▣</span> Obras e cronogramas</button>
+    <button type="button" data-view="finance" id="nav-finance"><span aria-hidden="true">＄</span> Financeiro</button>
     <button type="button" data-view="projects" id="nav-projects"><span aria-hidden="true">▤</span> Projetos</button>
     <button type="button" data-view="partners" id="nav-partners"><span aria-hidden="true">◇</span> Parceiros</button>
     <button type="button" data-view="audience" id="nav-audience"><span aria-hidden="true">▥</span> Audiência</button>
@@ -43,6 +45,7 @@
 <div class="office-welcome"><div><p class="office-eyebrow">SEU ESCRITÓRIO</p><h2 id="welcome-name">Olá</h2><p>Acompanhe seus projetos e as atividades do portfólio.</p></div><button id="quick-new" type="button">+ Novo projeto</button></div>
 <div id="project-numbers" class="office-kpis"></div>
 <section id="crm-overview" class="office-panel" hidden><div class="panel-heading"><h2>Gestão comercial</h2><button type="button" id="open-crm" class="office-link">Abrir CRM →</button></div><div id="crm-numbers" class="office-kpis"></div><p class="office-muted">Conversão entre negociações encerradas. Valores estimados não são receitas recebidas.</p></section>
+<section id="operations-overview" class="office-panel" hidden><div class="panel-heading"><h2>Obras e financeiro</h2><button id="open-works" class="office-link" type="button">Ver obras →</button><button id="open-finance" class="office-link" type="button">Ver financeiro →</button></div><div id="operations-kpis" class="office-kpis"></div></section>
 <div class="office-panel"><h2>Pendências do portfólio</h2><div id="project-tasks"></div></div>
 <div class="office-panel"><div class="panel-heading"><h2>Projetos recentes</h2><button id="all-projects" class="office-link" type="button">Ver projetos →</button></div><div id="recent-projects"></div></div>
 </section>
@@ -88,10 +91,43 @@
 <form id="crm-note-form"><label>Nova anotação<textarea name="note" maxlength="1000" required rows="3" placeholder="Resumo do atendimento"></textarea></label><button type="submit">Registrar atendimento</button></form>
 <ol id="crm-history"></ol></section>
 </div></div></section>
+<section id="works" hidden>
+<div class="panel-heading"><div><h2>Gestão de obras</h2><p>Obras privadas, prazos e etapas. Nada é publicado no portfólio por este módulo.</p></div><button id="work-new" type="button">+ Nova obra</button></div>
+<div id="work-kpis" class="office-kpis"></div>
+<div class="office-work"><div class="office-panel office-list"><label>Buscar obras<input id="work-search" type="search" placeholder="Nome, cliente ou cidade"></label><div id="work-list" class="management-list"></div></div>
+<div class="office-panel office-editor"><h2 id="work-form-title">Nova obra</h2>
+<form id="work-form"><div class="crm-fields">
+<label>Nome da obra<input name="title" maxlength="110" required></label>
+<label>Cliente (CRM)<select name="client"><option value="">Sem vínculo</option></select></label>
+<label>Cidade<input name="city" maxlength="100"></label>
+<label>Situação<select name="status"><option value="planejamento">Planejamento</option><option value="em-andamento">Em andamento</option><option value="pausada">Pausada</option><option value="concluida">Concluída</option><option value="arquivada">Arquivada</option></select></label>
+<label>Início previsto<input name="start_date" type="date"></label><label>Prazo previsto<input name="due_date" type="date"></label>
+</div><label>Observações internas<textarea name="notes" maxlength="1000" rows="3"></textarea></label>
+<button id="work-save">Salvar obra</button></form>
+<section id="work-tasks" hidden><h3>Etapas e cronograma</h3><p id="work-progress" class="office-muted" role="status"></p><progress id="work-progress-bar" max="100" value="0" aria-label="Percentual de etapas concluídas"></progress><div id="task-list"></div>
+<form id="task-form"><label>Nova etapa<input name="title" maxlength="120" required></label><label>Prazo<input type="date" name="due_date"></label><button>Adicionar etapa</button></form></section>
+</div></div></section>
+<section id="finance" hidden>
+<div class="panel-heading"><div><h2>Controle financeiro</h2><p>Receitas e despesas registradas manualmente. Não movimenta contas bancárias.</p></div><button id="finance-new" type="button">+ Novo lançamento</button></div>
+<div class="office-panel finance-filters"><label>Mês de referência<input id="finance-month" type="month"></label><label>Situação<select id="finance-filter"><option value="">Todas</option><option value="paid">Quitado</option><option value="open">Em aberto</option><option value="late">Vencido</option></select></label></div>
+<div id="finance-kpis" class="office-kpis"></div>
+<p class="office-muted">Valores realizados consideram a data de pagamento; valores previstos consideram o vencimento. Não incluem saldo bancário anterior.</p>
+<div class="office-work"><div class="office-panel office-list"><h3>Lançamentos do período</h3><div id="finance-list" class="management-list"></div></div>
+<div class="office-panel office-editor"><h2 id="finance-form-title">Novo lançamento</h2>
+<form id="finance-form"><div class="crm-fields">
+<label>Tipo<select name="kind"><option value="receita">Receita</option><option value="despesa">Despesa</option></select></label>
+<label>Obra<select name="work"><option value="">Sem vínculo</option></select></label>
+<label>Descrição<input name="description" maxlength="150" required></label>
+<label>Categoria<input name="category" maxlength="60" required placeholder="Honorários, material, software…"></label>
+<label>Valor (R$)<input name="amount" type="number" min=".01" max="100000000" step=".01" required></label>
+<label>Vencimento<input name="due_date" type="date" required></label>
+<label>Data de pagamento (vazio = em aberto)<input name="paid_date" type="date"></label>
+</div><div class="office-actions"><button id="finance-save">Salvar lançamento</button><button id="finance-delete" class="office-danger" type="button" hidden>Excluir lançamento</button></div></form></div></div></section>
+
 <section id="content" hidden><div class="panel-heading"><h2 id="content-heading">Projetos e parceiros</h2><button id="add">+ Novo cadastro</button></div>
 <div class="office-work"><div class="office-panel office-list"><label>Buscar<input id="search-entries" type="search" placeholder="Nome do cadastro"></label><div id="items"></div></div><div class="office-panel office-editor">
 <form id="entry"><select name="kind" aria-label="Tipo de cadastro"><option value="projeto">Projeto</option><option value="parceiro">Parceiro</option></select>
-<label>Nome<input name="title" maxlength="110" required></label><label>Descrição ou especialidade<textarea name="detail" maxlength="800" rows="3"></textarea></label>
+<label>Nome<input name="title" maxlength="110" required></label><label id="project-category">Categoria do projeto<select name="category"><option value="outros">Outros</option><option value="residencial">Residencial</option><option value="comercial">Comercial</option><option value="interiores">Interiores</option></select></label><label>Descrição ou especialidade<textarea name="detail" maxlength="800" rows="3"></textarea></label>
 <label>Link opcional<input type="url" name="link" placeholder="https://" maxlength="300"></label></form>
 <section id="media" hidden><h3>Galeria do projeto</h3><p class="office-muted">A primeira imagem enviada será a capa. Até 20 imagens por projeto.</p><div id="pictures"></div><form id="upload"><label class="photo-picker">Selecionar fotos<input name="file" type="file" multiple accept="image/jpeg,image/png,image/webp"></label><p class="office-muted">JPEG, PNG ou WebP de até 15 MB e 60 megapixels por arquivo. As imagens são otimizadas automaticamente, mantendo a proporção. Até 3.200 px no maior lado; uma versão leve será usada no portfólio.</p><div id="pending-photos"></div><button type="submit" id="upload-now" hidden>Enviar fotos selecionadas</button></form></section>
 <div class="office-actions"><button id="save" form="entry" type="submit">Salvar rascunho</button><button hidden id="publish" type="button">Publicar</button><button hidden id="delete-entry" class="office-danger" type="button">Excluir cadastro</button></div></div></div></section></div></section></main></body></html>

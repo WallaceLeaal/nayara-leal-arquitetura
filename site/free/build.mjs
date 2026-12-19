@@ -23,7 +23,7 @@ async function picture(name, source, alt) {
   const {width,height} = await image.clone().resize({width:1920,withoutEnlargement:true}).webp({quality:85}).toFile(output + src);
   const small = "/images/" + name + "-small.webp";
   await image.resize({width:680,withoutEnlargement:true}).webp({quality:81}).toFile(output + small);
-  return { src,small,width,height,alt:escape(alt) };
+  return { src,small,width,height,smallWidth:Math.min(680,width),alt:escape(alt) };
 }
 for (const name of ["fachada","fachada-mobile","nayara"]) {
   await sharp("public/images/" + name + ".jpg").webp({quality:87}).toFile(output + "/images/" + name + ".webp");
@@ -57,12 +57,13 @@ await copyFile("free/ui.js",output+"/ui.js");
 const brand = '<a class="brand" href="/"><span>Nayara Leal</span><small>Arquitetura e Interiores</small></a>';
 const contact = `<section class="contact" id="contato"><div class="frame contact-inner"><h2>Faça seu <em>orçamento.</em></h2>
 <div><p>Conte em que etapa você está e o que gostaria de construir ou transformar.</p>
+<a class="button button-light" href="/orcamento">Solicitar orçamento</a>
 ${whatsapp ? `<a class="button button-light" href="${whatsapp}">Conversar pelo WhatsApp</a>` : ""}
 <a class="button button-light" href="${instagram}">Conversar pelo Instagram</a></div></div></section>`;
 const routes = [];
 async function page(path,title,description,body,image="/images/fachada.webp") {
   const url = origin + path;
-  const index = config.indexable && origin && !preview && path !== "/404";
+  const index = config.indexable && origin && !preview && !["/404","/projeto","/orcamento"].includes(path);
   if (index) routes.push(url);
   const data = { "@context":"https://schema.org", "@type":"ProfessionalService",name:"Nayara Leal Arquitetura e Interiores",
     areaServed:"Porto Ferreira, SP",url:origin || undefined,sameAs:[instagram],image:origin ? origin + "/images/fachada.webp" : undefined,
@@ -77,35 +78,57 @@ ${index ? `<link rel="canonical" href="${url}"><meta property="og:url" content="
 <body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="header">${brand}
 <button class="menu-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#servicos">Serviços</a><a href="/#metodo">Método</a><a href="/portfolio">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
-${body}${contact}</main><footer class="footer"><div class="frame footer-inner">${brand}<a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/area">Área da Nayara</a><a href="${instagram}">@arquitetanayaraleal</a></div></footer></body></html>`);
+${body}${path==="/orcamento"?contact.replace('<a class="button button-light" href="/orcamento">Solicitar orçamento</a>',""):contact}</main><footer class="footer"><div class="frame footer-inner">${brand}<a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/area">Área da Nayara</a><a href="${instagram}">@arquitetanayaraleal</a></div></footer></body></html>`);
 }
-function img(f,i) {
-  return `<img width="${f.width}" height="${f.height}" src="${f.src}" srcset="${f.small} 680w, ${f.src} ${f.width}w" sizes="(max-width:640px) 95vw, 55vw" alt="${f.alt}" loading="${i ? "lazy":"eager"}">`;
+function img(f,i,grid=false) {
+  return `<img width="${f.width}" height="${f.height}" src="${f.src}" srcset="${f.width>f.smallWidth?`${f.small} ${f.smallWidth}w, `:""}${f.src} ${f.width}w" sizes="${grid?"(max-width:640px) 95vw, (max-width:1000px) 45vw, 29vw":"(max-width:640px) 95vw, 82vw"}" alt="${f.alt}" loading="${i ? "lazy":"eager"}" decoding="async">`;
 }
+const publicCategory = value => ["residencial","comercial","interiores"].includes(value.toLowerCase()) ? value.toLowerCase() : "outros";
 function grid(items) {
-  return items.length ? '<div class="project-grid">' + items.map((p,i)=>`<a class="project" href="/portfolio/${p.slug}"><figure>${img(p.photos[0],i)}<figcaption><span>${p.category}</span>${p.title}</figcaption></figure></a>`).join("") + "</div>" :
-    "<p>O portfólio está em preparação. Conheça o trabalho da Nayara pelo Instagram.</p>";
+  return '<div class="project-grid">' + items.map((p,i)=>`<a class="project" data-category="${publicCategory(p.category)}" href="/portfolio/${p.slug}"><figure>${img(p.photos[0],i,true)}<figcaption><span>${p.category}</span>${p.title}</figcaption></figure></a>`).join("") + "</div>" +
+    '<p class="project-empty" role="status"'+(items.length?' hidden':'')+'>O portfólio está em preparação. Conheça o trabalho da Nayara pelo Instagram.</p>';
 }
+const filters='<div class="portfolio-filters" role="group" aria-label="Filtrar projetos por categoria" hidden>'+[["todos","Todos"],["residencial","Residencial"],["comercial","Comercial"],["interiores","Interiores"],["outros","Outros"]].map(([key,label])=>`<button type="button" data-filter="${key}" aria-pressed="${key==="todos"}">${label}</button>`).join("")+'</div><p class="filter-status" role="status" hidden></p>';
 const desc = "Arquitetura e interiores em Porto Ferreira, SP, com Nayara Leal. Projetos residenciais e comerciais, consultoria, marcenaria e detalhamento.";
 const home = await read("free/home.html");
 const place = await read("free/place.html");
 for (const file of ["area.html","area.js"]) await copyFile("free/"+file,output+"/"+file);
 await save("_routes.json",JSON.stringify({version:1,include:["/api/*"],exclude:[]}));
-await page("/","Nayara Leal | Arquitetura e Interiores",desc, home.replace('class="slides"','class="slides" data-photos="'+escape(JSON.stringify(projects.slice(0,3).map(p=>[p.photos[0].src,p.photos[0].alt])))+'"') + `<section class="portfolio frame" id="projetos"><div class="portfolio-heading"><h2>Projetos selecionados</h2></div>${grid(projects.slice(0,3))}<a class="portfolio-link" href="/portfolio">Ver portfólio ↗</a></section>`+place);
+const featured = `<section class="portfolio frame" id="projetos"><div class="portfolio-heading"><h2>Projetos selecionados</h2></div>${grid(projects.slice(0,3))}<a class="portfolio-link" href="/portfolio">Ver portfólio ↗</a></section>`;
+if (!home.includes("<!-- featured-portfolio -->")) throw Error("Posição do portfólio ausente.");
+await page("/","Nayara Leal | Arquitetura e Interiores",desc, home.replace('class="slides"','class="slides" data-photos="'+escape(JSON.stringify(projects.slice(0,3).map(p=>[p.photos[0].src,p.photos[0].alt])))+'"').replace("<!-- featured-portfolio -->",featured)+place);
 const start = '<main id="conteudo"><section class="frame portfolio-page">';
-await page("/portfolio","Portfólio | Nayara Leal",desc,start+'<h1>Portfólio</h1>'+grid(projects)+'</section>');
+await page("/portfolio","Portfólio | Nayara Leal",desc,start+'<h1>Portfólio</h1>'+filters+grid(projects)+'</section>');
+await page("/projeto","Projeto | Nayara Leal",desc,start+`<a href="/portfolio">← Portfólio</a>
+<article id="public-project" class="portfolio-detail"><p class="label" id="public-category"></p><h1 id="public-title">Projeto</h1><p id="public-status" role="status">Carregando projeto…</p>
+<p class="portfolio-description" id="public-description"></p><div id="public-gallery"></div><a id="public-quote" class="portfolio-link" href="/orcamento" hidden>Solicitar orçamento de um projeto semelhante</a></article>
+<dialog aria-label="Fotografias"><button class="close" type="button">Fechar</button><img alt=""><div><button class="prev" type="button">Anterior</button><span aria-live="polite"></span><button class="next" type="button">Próxima</button></div></dialog></section>`);
+await page("/orcamento","Solicitar orçamento | Nayara Leal",desc,start+`<div class="quote-page"><h1>Vamos conversar sobre seu projeto.</h1><p>Conte o que deseja construir ou transformar. Entraremos em contato pelos dados informados.</p>
+<p id="quote-status" role="status">Verificando disponibilidade do formulário…</p>
+<form id="quote-form" method="post" hidden>
+<div class="quote-fields">
+<label>Seu nome<input name="name" maxlength="110" autocomplete="name" required></label>
+<label>Telefone<input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
+<label>E-mail<input name="email" type="email" maxlength="254" autocomplete="email"></label>
+<label>Cidade<input name="city" maxlength="100" autocomplete="address-level2"></label>
+<label>Tipo de projeto<input name="project" maxlength="150" required placeholder="Residencial, comercial ou interiores"></label>
+</div><label>Conte um pouco sobre o projeto<textarea name="message" rows="5" minlength="10" maxlength="800" required></textarea></label>
+<label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<label class="quote-consent"><input name="consent" type="checkbox" required> Autorizo o uso dos dados para responder à minha solicitação. Consulte a <a href="/privacidade">política de privacidade</a>.</label>
+<div id="quote-challenge"></div><button class="button" type="submit">Enviar solicitação</button></form></div></section>`);
 await mkdir(output + "/portfolio");
 for (const [i,p] of projects.entries()) {
   const next = projects[(i+1)%projects.length];
   await page("/portfolio/"+p.slug,p.title+" | Nayara Leal",p.description,start+`<a href="/portfolio">← Portfólio</a>
   <article class="portfolio-detail"><p class="label">${p.category}</p><h1>${p.title}</h1><p class="portfolio-description">${p.description}</p>
   ${p.photos.map((f,n)=>`<a class="zoom" href="${f.src}" aria-label="Ampliar foto · ${f.alt}">${img(f,n)}</a>`).join("")}
+  <a class="portfolio-link" href="/orcamento?projeto=${encodeURIComponent(p.title)}">Solicitar orçamento de um projeto semelhante</a>
   ${projects.length>1 ? `<a href="/portfolio/${next.slug}">Próximo projeto · ${next.title} →</a>`:""}</article>
   <dialog aria-label="Fotografias"><button class="close">Fechar</button><img alt=""><div><button class="prev">Anterior</button><span aria-live="polite"></span><button class="next">Próxima</button></div></dialog></section>`,p.photos[0].src);
 }
 await page("/privacidade","Privacidade | Nayara Leal","Como tratamos os dados de navegação e de contato.",start+`<article class="portfolio-detail"><h1>Privacidade</h1>
 <h2>Visitas ao site</h2><p>O site de Nayara Leal apresenta serviços e projetos de arquitetura. Você pode navegar sem cadastro. A hospedagem da Cloudflare pode processar dados técnicos como endereço IP, navegador, horário e página solicitada para entregar o conteúdo e proteger o serviço. Consulte a <a href="https://www.cloudflare.com/privacypolicy/">política da Cloudflare</a>.</p>
-<h2>Contato e dados pessoais</h2><p>Somamos páginas vistas, visitas estimadas e cliques no WhatsApp, Instagram e Google Maps por dia. A aba guarda apenas o horário da última página durante a sessão. Esses contadores não registram nome, telefone, IP ou identificador de visitante. O painel usa um cookie de sessão para a administração. Não recebemos o conteúdo das conversas pelos contadores. Os links de contato abrem serviços externos, sujeitos às políticas do WhatsApp e do Instagram. Se você enviar uma mensagem, a Nayara usa os dados fornecidos para responder e tratar do seu projeto. Evite enviar documentos pessoais no primeiro contato.</p>
+<h2>Contato e dados pessoais</h2><p>Somamos páginas vistas, visitas estimadas e cliques no WhatsApp, Instagram e Google Maps por dia. A aba guarda apenas o horário da última página durante a sessão. Esses contadores não registram nome, telefone, IP ou identificador de visitante. O painel usa um cookie de sessão para a administração. Não recebemos o conteúdo das conversas pelos contadores. Os links de contato abrem serviços externos, sujeitos às políticas do WhatsApp e do Instagram. Se você enviar uma mensagem ou solicitar orçamento pelo formulário, a Nayara usa os dados fornecidos para responder e tratar do seu projeto. O formulário registra nome, contato, cidade, tipo de projeto e mensagem no CRM de acesso restrito. Você pode solicitar acesso, correção ou exclusão pelos canais de contato. O Turnstile pode verificar o envio para reduzir spam. Evite enviar documentos pessoais no primeiro contato.</p>
 <h2>Área do escritório</h2><p>A equipe usa o Turnstile da Cloudflare para verificar acessos e o Resend para enviar convites, recuperação e alertas. O histórico restrito registra ações, horários, contas e tentativas recusadas. Registros com mais de 90 dias são removidos no próximo login bem-sucedido.</p>
 <p>Para perguntar sobre seus dados, pedir acesso, correção ou exclusão, ou solicitar a revisão de uma imagem publicada, use os canais de contato abaixo.</p></article></section>`);
 await page("/termos","Termos de uso | Nayara Leal","Informações sobre o portfólio e as solicitações de orçamento.",start+`<article class="portfolio-detail"><h1>Termos de uso</h1>

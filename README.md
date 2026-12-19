@@ -341,3 +341,26 @@ A visão geral calcula indicadores com registros reais: contatos na etapa inicia
 O módulo usa as tabelas novas e idempotentes `crm_contacts` e `crm_history`, sem alterar cadastros do portfólio. A API privada exige sessão e papel de administrador ou arquiteta; colaborador e visitante não podem consultar ou alterar contatos. As rotas GET `/api/crm` e `/api/crm-historico?id=...` consultam os dados; as operações POST `crm-salvar`, `crm-anotar` e `crm-excluir` usam a proteção de origem e a validação server-side. Valores são armazenados em centavos inteiros. O limite inicial é de 1.000 contatos, 200 anotações por contato e 100 registros exibidos no histórico. A exclusão exige confirmação e remove também o histórico individual por trigger; o registro de auditoria mantém somente o identificador do contato e a conta responsável. Não há lixeira. Evite inserir documentos, informações sensíveis ou dados pessoais que não sejam necessários ao atendimento. Antes de utilizar em produção, revise a base legal, prazos de retenção e acesso aos dados de clientes.
 
 Arquivos principais: `site/lib/crm.mjs` (esquema, validação e ações), `site/functions/api/[[path]].js` (encaminhamento e autenticação), `site/free/area.html`, `area.js` e `style.css` (interface e métricas), `site/free/test-crm.mjs` e `site/tests/recovery.test.mjs` (regressão). As tabelas são criadas automaticamente ao iniciar a API. Nenhuma dependência extra é necessária.
+
+
+## Atualização: portfólio, solicitações e gestão privada
+
+A versão Cloudflare Pages/D1 usa as rotas públicas `/portfolio`, `/projeto?id=...` (projetos do painel), `/orcamento` e a área privada `/area`. O site Next.js/MySQL continua separado. A tela de método original foi preservada.
+
+### Teste sem publicar
+
+1. Na raiz, confira `git status` e faça `git fetch origin`. Se ainda não existir localmente, entre com `git switch --track origin/feature/redesign-editorial`; se existir, use `git switch feature/redesign-editorial` e `git pull --ff-only`.
+2. Execute `npm run setup` se precisar das dependências. Execute `npm run dev` e acesse `http://localhost:8790`.
+3. Faça login com as contas locais já configuradas. Não use senhas, segredos nem banco de produção para testar.
+4. Cadastre/edite um projeto, categoria, fotos e publique localmente. Abra o projeto pelo portfólio, navegue pelas fotos e teste Escape e as setas. Se retornar o projeto a rascunho, a página/API públicas devem ficar indisponíveis.
+5. Abra `/orcamento`, informe dados fictícios, aceite a autorização de contato e envie. O contato aparecerá na etapa Novo contato do CRM com origem Site e anotação contendo a descrição. O formulário limita envios repetidos e exige Turnstile nas origens não locais configuradas. Não envia e-mail automaticamente.
+6. Em Obras e cronogramas, crie uma obra, vincule um contato se desejar, informe cidade, situação e datas. Adicione etapas e marque a conclusão; o percentual representa etapas concluídas, não medição física de obra. Arquive obras para manter os vínculos com o financeiro.
+7. Em Financeiro, registre receitas e despesas em reais, vencimento e data de pagamento (vazia significa em aberto). O resumo do mês considera pagamentos realizados por data efetiva e previsão pendente por vencimento. Isso é controle gerencial manual, não contabilidade fiscal, emissão de notas nem integração bancária.
+8. Administrador e arquiteta acessam as operações privadas; o colaborador permanece restrito a rascunhos. O formulário público não permite fornecer etapa ou valor de proposta; o servidor define a origem e etapa automaticamente.
+9. Testes: dentro de `site/`, execute `npm test`, `npm run test:free` (com Chromium do Playwright instalado) e `npm run build:free`. O GitHub Actions também executa o fluxo em CI.
+
+D1 cria as novas tabelas de obras, etapas e lançamentos automaticamente ao inicializar. A migração é aditiva, sem remover tabelas antigas. Use apenas o banco local até revisar e aprovar a versão. A página dinâmica genérica de projeto não entra no sitemap por enquanto; SEO individual dinâmico e auditoria Lighthouse em produção são etapas de validação posteriores.
+
+### Visualização estática no celular (rede Wi-Fi privada)
+
+Com o PC ligado, na raiz execute `npm run preview:mobile`. O terminal gera a prévia e mostra os endereços IPv4 locais. No celular conectado à mesma rede privada, abra o endereço exibido para o adaptador Wi-Fi. Se houver mais de um, use `ipconfig` para localizá-lo. Esta prévia **só serve os arquivos estáticos**, não o painel, CRM ou API do D1; encerre com Ctrl+C. Não abra portas no roteador. Para validar login, formulários e dados dinâmicos pelo celular, utilize uma prévia HTTPS autorizada e configurada, com banco de testes separado. Não flexibilize as proteções de autenticação para acesso pela rede local.
