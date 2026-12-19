@@ -95,7 +95,7 @@ try {
   assert.match(await visitor.locator(".remote img").getAttribute("src"),/\?mini=1$/);
   await visitor.locator(".remote").click();
   assert.deepEqual(await visitor.locator("dialog img").nth(1).evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[3200,1600]);
-  await visitor.locator("dialog img").evaluate(img=>img.decode());
+  await visitor.locator("dialog img").evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
   await go("#publish");
   await page.getByText("Publicar no site",{exact:true}).waitFor();
   assert.equal((await visitor.request.get(url+"/api/foto/1")).status(),404);
