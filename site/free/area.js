@@ -294,6 +294,8 @@ function edit(id){
   $("media").hidden=(selected?.kind||form.elements.kind.value)!=="projeto";
   $("upload").hidden=!!selected?.published;
   $("publish").hidden=!selected || data.actor.role==="editor";
+  $("delete-entry").hidden=!selected||!["owner","architect"].includes(data.actor.role);
+  $("delete-entry").textContent=selected?.kind==="parceiro"?"Excluir parceiro":"Excluir projeto";
   $("publish").textContent=selected?.published?"Voltar a rascunho":"Publicar no site";
   $("pictures").replaceChildren();
   for(const f of data.photos.filter(f=>f.entry===id)){
@@ -342,13 +344,13 @@ $("entry").onsubmit=run(async()=>{
     const result=await request("salvar",{...fields,id:selected?.id,kind:selected?.kind||$("entry").elements.kind.value});
     const id=result.id||selected?.id;
     // Preserve the saved id and queued photos if an upload fails. Retry never creates a second draft.
-    selected={id,kind:$("entry").elements.kind.value,published:selected?.published||0};
+    selected={id,kind:$("entry").elements.kind.value,title:fields.title,published:selected?.published||0};
     await sendPending(id);
     busy=false;
     await refresh(id);
     $("notice").textContent="Cadastro salvo.";
   }catch(error){
-    if(data && selected?.id){$("upload-now").hidden=!pending.length;$("save").textContent="Salvar alterações"}
+    if(data && selected?.id){$("upload-now").hidden=!pending.length;$("save").textContent="Salvar alterações";$("delete-entry").hidden=!["owner","architect"].includes(data.actor.role);$("delete-entry").textContent=selected.kind==="parceiro"?"Excluir parceiro":"Excluir projeto"}
     throw error;
   }finally{busy=false}
 });
@@ -357,6 +359,26 @@ $("publish").onclick=run(async()=>{
   await request("visibilidade",{id:selected.id,publicar:!selected.published});
   await refresh(selected.id);
   $("notice").textContent=selected.published?"Publicado.":"Retirado do site.";
+});
+$("delete-entry").onclick=run(async()=>{
+  if(busy||!selected||!data||!["owner","architect"].includes(data.actor.role))return;
+  const {id,kind,title,published}=selected;
+  const photoWarning=kind==="projeto"?" Todas as fotos associadas também serão excluídas.":"";
+  const publicWarning=published?" O cadastro publicado será retirado do site.":"";
+  const pendingWarning=pending.length?" As fotos ainda não enviadas serão descartadas.":"";
+  if(!confirm("Excluir "+kind+' "'+title+'" permanentemente?'+photoWarning+publicWarning+pendingWarning+" Esta ação não pode ser desfeita pelo painel."))return;
+  busy=true;
+  try{
+    await request("excluir-cadastro",{id});
+    if(!data)return;
+    data.entries=data.entries.filter(e=>e.id!==id);
+    data.photos=data.photos.filter(f=>f.entry!==id);
+    edit();renderItems();renderOverview();
+    busy=false;
+    await refresh();
+    $("add").focus();
+    $("notice").textContent=kind==="projeto"?"Projeto excluído.":"Parceiro excluído.";
+  }finally{busy=false}
 });
 function validatePending(){
   for(const item of pending) if(!item.alt.value.trim()){item.alt.focus();$("notice").textContent="Descreva cada foto antes de salvar.";return false}

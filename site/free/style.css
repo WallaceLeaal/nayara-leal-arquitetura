@@ -140,3 +140,6 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 #office .office-task{display:flex;align-items:center;gap:1rem;padding:.8rem 0;border-bottom:1px solid #e3e7df}
 #office .office-task:last-child{border-bottom:0}
 #office .office-task strong{margin-left:auto;font-variant-numeric:tabular-nums}
+#office button.office-danger{background:#fff;color:#a32329;border:1px solid #bc4347}
+#office button.office-danger:hover{background:#fce8e8;color:#861a20}
+#office button.office-danger:disabled{opacity:.65;cursor:wait}

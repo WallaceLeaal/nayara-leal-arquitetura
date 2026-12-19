@@ -163,6 +163,8 @@ test("cadastro fechado mesmo com o antigo código e sem promoção por convite",
   assert.equal((await api("salvar",{...draft,kind:"parceiro"},editor)).status,403);
   const {id}=await (await api("salvar",draft,editor)).json();
   assert.ok(id);
+  assert.equal((await api("excluir-cadastro",{id},editor)).status,403);
+  assert.ok(sqlite.prepare("SELECT id FROM entries WHERE id=?").get(id));
   sqlite.prepare("UPDATE entries SET published=1 WHERE id=?").run(id);
   assert.equal((await api("salvar",{...draft,id},editor)).status,403);
 });
@@ -224,4 +226,45 @@ test("a conta antiga prevalece e o primeiro e-mail configurado não pode substit
     await signIn(email,replacement);
     assert.equal((await api("login",{email,password})).status,401);
   } finally { sqlite.exec("DELETE FROM owner") }
+});
+
+test("exclusão restrita a administrador e arquiteta, com fotos, acervo e auditoria",async()=>{
+  const admin=await signIn();
+  const token=await invite(admin,"architect");
+  assert.equal((await api("aceitar-convite",{token,password})).status,200);
+  const architect=await signIn(member.email);
+  const create=async(kind,title)=>(await (await api("salvar",{kind,title},admin)).json()).id;
+  const project=await create("projeto","Casa para excluir");
+  const other=await create("projeto","Casa preservada");
+  const partner=await create("parceiro","Parceiro para excluir");
+  const photo=sqlite.prepare("INSERT INTO photos(entry,alt,data) VALUES(?,?,?) RETURNING id");
+  const pic1=photo.get(project,"Fachada",new Uint8Array([1])).id;
+  const pic2=photo.get(project,"Sala",new Uint8Array([2])).id;
+  const picOther=photo.get(other,"Outro imóvel",new Uint8Array([3])).id;
+  for(const id of [project,partner]) assert.equal((await api("visibilidade",{id,publicar:true},architect)).status,200);
+  assert.equal((await api("foto/"+pic1)).status,200);
+  assert.equal((await api("excluir-cadastro",{id:project})).status,401);
+  assert.equal((await api("excluir-cadastro",{id:project},architect,"https://other.example.org")).status,403);
+  for(const id of [null,0,-1,"1",1.5,Number.MAX_SAFE_INTEGER+1])
+    assert.equal((await api("excluir-cadastro",{id},architect)).status,400);
+  // Failure in the last statement must roll back photos and audit as well.
+  sqlite.exec("CREATE TRIGGER block_delete BEFORE DELETE ON entries WHEN OLD.id="+project+" BEGIN SELECT RAISE(ABORT,'test'); END;");
+  try{
+    assert.equal((await api("excluir-cadastro",{id:project},architect)).status,503);
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM photos WHERE entry=?").get(project).n,2);
+    assert.equal(sqlite.prepare("SELECT count(*) n FROM access_events WHERE action='Exclusão de projeto' AND target=?").get(String(project)).n,0);
+  }finally{sqlite.exec("DROP TRIGGER block_delete")}
+  assert.equal((await api("excluir-cadastro",{id:project},architect)).status,200);
+  assert.equal((await api("excluir-cadastro",{id:partner},admin)).status,200);
+  assert.equal((await api("excluir-cadastro",{id:project},admin)).status,404);
+  for(const id of [pic1,pic2]) assert.equal((await api("foto/"+id)).status,404);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM photos WHERE entry=?").get(project).n,0);
+  assert.ok(sqlite.prepare("SELECT id FROM photos WHERE id=?").get(picOther));
+  const acervo=await (await api("acervo")).json();
+  assert.ok(!acervo.entries.some(e=>[project,partner].includes(e.id)));
+  const painel=await (await api("painel",undefined,admin)).json();
+  assert.ok(!painel.entries.some(e=>[project,partner].includes(e.id)));
+  assert.ok(painel.entries.some(e=>e.id===other));
+  assert.ok(painel.events.some(e=>e.actor===member.email&&e.action==="Exclusão de projeto"&&e.target===String(project)));
+  assert.ok(painel.events.some(e=>e.actor===email&&e.action==="Exclusão de parceiro"&&e.target===String(partner)));
 });

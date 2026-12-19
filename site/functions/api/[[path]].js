@@ -188,6 +188,16 @@ export async function onRequest({request,env,waitUntil}) {
       const change=await sql("UPDATE entries SET published=? WHERE id=? AND (?=0 OR kind='parceiro' OR EXISTS(SELECT 1 FROM photos WHERE entry=?))",input.publicar?1:0,id,input.publicar?1:0,id).run();
       if(change.meta.changes) await audit(input.publicar?"Publicação":"Retorno a rascunho",id).run();
       if(!change.meta.changes) return fail("Adicione uma foto antes de publicar.");
+    } else if(route==="excluir-cadastro") {
+      if(!["owner","architect"].includes(actor.role)) return fail("Acesso restrito.",403);
+      if(!Number.isSafeInteger(input.id)||input.id<=0) return fail("Cadastro inválido.");
+      // Keep the deletion, associated photos and audit entry in a single database transaction.
+      const [,,removed]=await db.batch([
+        sql("DELETE FROM photos WHERE entry=? AND EXISTS(SELECT 1 FROM entries WHERE id=? AND kind IN ('projeto','parceiro'))",id,id),
+        sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,'Exclusão de '||kind,CAST(id AS TEXT) FROM entries WHERE id=? AND kind IN ('projeto','parceiro')",now,actor.email,id),
+        sql("DELETE FROM entries WHERE id=? AND kind IN ('projeto','parceiro')",id)
+      ]);
+      if(!removed.meta.changes) return fail("Cadastro não encontrado.",404);
     } else if(route==="remover-foto") {
       const removed=await sql("DELETE FROM photos WHERE id=? AND entry IN (SELECT id FROM entries WHERE published=0)",id).run();
       if(removed.meta.changes) await audit("Remoção de foto",id).run();

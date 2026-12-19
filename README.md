@@ -321,3 +321,7 @@ Pare o servidor com Ctrl+C, execute `git status` e preserve alterações locais 
 Arquivos da implementação: `site/free/area.html` (estrutura e acessibilidade), `site/free/style.css` (estilos responsivos), `site/free/area.js` (navegação, métricas, miniaturas e envio), `site/functions/api/[[path]].js` (API e autorização), `site/free/test.mjs` e `site/free/test-team.mjs` (testes de navegador). Nenhuma dependência ou migração de banco adicional é necessária nesta etapa.
 
 CRM, clientes, gestão de obras, calendário e finanças são módulos futuros. Dados privados desses módulos não devem ser expostos nas rotas públicas de portfólio. A versão Next.js/MySQL não foi alterada nesta etapa.
+
+### Excluir projeto ou parceiro
+
+No menu Projetos ou Parceiros, selecione um cadastro salvo e clique em **Excluir projeto** ou **Excluir parceiro**. Leia a confirmação antes de aceitar. Somente administrador e arquiteta podem excluir. A operação remove permanentemente o cadastro e suas fotos associadas em uma transação no D1, retira o item do acervo público e registra a ação no histórico de acessos. Não existe lixeira nesta versão. Para ocultar temporariamente um item publicado, prefira **Voltar a rascunho**. A API aceita somente POST autenticado, com identificador inteiro positivo, e mantém as verificações de origem e perfil.
