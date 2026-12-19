@@ -218,10 +218,6 @@ body:not(.studio) .service-list > div {border-top:1px solid #9caa98;padding-top:
 body:not(.studio) .service-list dt {color:#f4eddf}
 body:not(.studio) .service-list dd {color:#e1e4db}
 body:not(.studio) .method {padding-block:clamp(3.25rem,7vw,6.5rem)}
-body:not(.studio) .method-diagram svg {display:none}
-body:not(.studio) .steps {counter-reset:stage;border-left:0;padding-left:0;margin-top:2.4rem;gap:1.5rem}
-body:not(.studio) .steps li {counter-increment:stage;border-top:1px solid var(--line);padding-top:1.25rem}
-body:not(.studio) .steps li::before {content:"0" counter(stage);display:block;color:var(--muted);font-size:.75rem;letter-spacing:.08em;font-variant-numeric:tabular-nums;margin-bottom:.85rem}
 body:not(.studio) .solar {background:#e6e8df;padding-block:clamp(3rem,6vw,5.5rem)}
 body:not(.studio) .solar input {accent-color:var(--wine)}
 body:not(.studio) .location,body:not(.studio) .partners {padding-block:clamp(3rem,6vw,5.5rem)}
@@ -261,6 +257,5 @@ body:not(.studio) dialog {color:var(--ink)}
   body:not(.studio) .project-grid,body:not(.studio) .about {grid-template-columns:minmax(0,1fr)}
   body:not(.studio) .project-grid {gap:1.75rem}
   body:not(.studio) .about {gap:1.75rem}
-  body:not(.studio) .steps {gap:1.3rem}
   body:not(.studio) .contact .button {width:100%;margin-right:0}
 }
