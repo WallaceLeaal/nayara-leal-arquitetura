@@ -1,3 +1,4 @@
+import {unpackPhoto,PACKED_MAX,LEGACY_MAX} from "../../lib/photo.mjs";
 import {policy,alertOwner,verifyChallenge,readLimited,securitySchema,setup,verifyFactor} from "../../lib/security.mjs";
 import {ensureOwner, normalize, teamAction, teamSchema} from "../../lib/team.mjs";
 import {allow, recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
@@ -10,7 +11,9 @@ const ddl = [
   ...teamSchema,
   "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
-  "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)"
+  "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)",
+  "CREATE TABLE IF NOT EXISTS photo_previews(photo INTEGER PRIMARY KEY, data BLOB NOT NULL)",
+  "CREATE TRIGGER IF NOT EXISTS delete_photo_preview AFTER DELETE ON photos BEGIN DELETE FROM photo_previews WHERE photo=OLD.id; END"
 ];
 const initialized = new WeakSet();
 const headers = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -95,7 +98,7 @@ export async function onRequest({request,env,waitUntil}) {
     const audit=(action,target,person=actor?.email || "Visitante")=>sql("INSERT INTO access_events(at,actor,action,target) VALUES(?,?,?,?)",now,person,action,String(target));
     const editor=actor?.role==="editor";
     if(!post && /^foto\/[1-9]\d*$/.test(route)) {
-      const row=await sql("SELECT data FROM photos JOIN entries ON entries.id=photos.entry WHERE photos.id=? AND (published=1 OR ?=1)",Number(route.slice(5)),actor?1:0).first();
+      const row=await sql("SELECT CASE WHEN ?=1 THEN COALESCE(photo_previews.data,photos.data) ELSE photos.data END AS data FROM photos JOIN entries ON entries.id=photos.entry LEFT JOIN photo_previews ON photo_previews.photo=photos.id WHERE photos.id=? AND (published=1 OR ?=1)",url.searchParams.get("mini")==="1"?1:0,Number(route.slice(5)),actor?1:0).first();
       return row?new Response(row.data,{headers:{...headers,"Content-Type":"image/webp"}}):fail("Foto indisponível",404);
     }
     if(!ready) return fail("Acesso do escritório ainda não configurado.",503);
@@ -157,12 +160,16 @@ export async function onRequest({request,env,waitUntil}) {
       const entry=Number(url.searchParams.get("id"));
       const alt=clean(url.searchParams.get("alt"),180);
       if(!alt || !await sql("SELECT 1 FROM entries WHERE id=? AND kind='projeto' AND published=0",entry).first()) return fail("Selecione um rascunho e descreva a foto.");
-      const bytes=await readLimited(request,700000);
-      if(!bytes) return fail("Foto acima de 700 KB.",413);
-      const data=bytes.buffer;
-      const marker=i=>String.fromCharCode(...bytes.slice(i,i+4));
-      if(bytes.length<30 || new DataView(data).getUint32(4,true)!==bytes.length-8 || bytes.length>700000 || marker(0)!=="RIFF" || marker(8)!=="WEBP" || !["VP8 ","VP8L","VP8X"].includes(marker(12))) return fail("Foto inválida ou acima de 700 KB.");
-      const saved=await sql("INSERT INTO photos(entry,alt,data) SELECT ?,?,? WHERE (SELECT count(*) FROM photos WHERE entry=?)<20 AND EXISTS(SELECT 1 FROM entries WHERE id=? AND published=0)",entry,alt,data,entry,entry).run();
+      const variants=url.searchParams.get("variantes")==="1";
+      const bytes=await readLimited(request,variants?PACKED_MAX:LEGACY_MAX);
+      if(!bytes) return fail("Imagem acima do limite de envio.",413);
+      const images=unpackPhoto(bytes,variants);
+      if(!images) return fail("Imagem WebP inválida ou acima do limite.");
+      const insert=sql("INSERT INTO photos(entry,alt,data) SELECT ?,?,? WHERE (SELECT count(*) FROM photos WHERE entry=?)<20 AND EXISTS(SELECT 1 FROM entries WHERE id=? AND published=0)",entry,alt,images.full.buffer,entry,entry);
+      const saved=images.thumb?(await db.batch([
+        insert,
+        sql("INSERT INTO photo_previews(photo,data) SELECT last_insert_rowid(),? WHERE changes()=1",images.thumb.buffer)
+      ]))[0]:await insert.run();
       if(saved.meta.changes) await audit("Envio de foto",entry).run();
       return saved.meta.changes?json(true):fail("Limite de 20 fotos por projeto ou rascunho indisponível.");
     }

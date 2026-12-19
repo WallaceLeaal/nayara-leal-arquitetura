@@ -268,3 +268,34 @@ test("exclusão restrita a administrador e arquiteta, com fotos, acervo e audito
   assert.ok(painel.events.some(e=>e.actor===member.email&&e.action==="Exclusão de projeto"&&e.target===String(project)));
   assert.ok(painel.events.some(e=>e.actor===email&&e.action==="Exclusão de parceiro"&&e.target===String(partner)));
 });
+
+test("fotos em duas resoluções, fallback legado e proteção das miniaturas",async()=>{
+  const admin=await signIn();
+  const {id}=await (await api("salvar",{title:"Galeria adaptativa",kind:"projeto"},admin)).json();
+  const full=Buffer.from("UklGRkwAAABXRUJQVlA4IEAAAACwAwCdASpAACgAPjEYi0QiIaERVAAgAwSzgDsAfgAAFRpjHD4MwAD+9L7v//rgPzgPzgP4sf//ylXgsbm+AAAA","base64");
+  const thumb=Buffer.from("UklGRjwAAABXRUJQVlA4IDAAAADwAQCdASoQAAoAAMASJaACdLoB+AAETAAA/vgEP/92T/cZ/tk/94z/5+ZfKKvbYAA=","base64");
+  const prefix=Buffer.alloc(4);prefix.writeUInt32LE(full.length);
+  const upload=async(body,variants=true)=>onRequest({request:new Request(origin+"/api/foto?id="+id+"&alt=Render"+(variants?"&variantes=1":""),{
+    method:"POST",headers:{Origin:origin,Cookie:admin},body}),env,waitUntil:()=>{}});
+  assert.equal((await upload(Buffer.concat([prefix,full,Buffer.from("inválida")]))).status,400);
+  assert.equal((await upload(Buffer.concat([prefix,full,thumb]))).status,200);
+  assert.equal((await upload(full,false)).status,200);
+  const images=sqlite.prepare("SELECT id FROM photos WHERE entry=? ORDER BY id").all(id);
+  const [modern,legacy]=images.map(f=>f.id);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM photo_previews WHERE photo=?").get(modern).n,1);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM photo_previews WHERE photo=?").get(legacy).n,0);
+  for(const variant of ["","?mini=1"])assert.equal((await api("foto/"+modern+variant)).status,404);
+  const read=async(route)=>Buffer.from(await (await api(route)).arrayBuffer());
+  assert.equal((await api("visibilidade",{id,publicar:true},admin)).status,200);
+  assert.deepEqual(await read("foto/"+modern),full);
+  assert.deepEqual(await read("foto/"+modern+"?mini=1"),thumb);
+  assert.deepEqual(await read("foto/"+legacy+"?mini=1"),full);
+  assert.equal((await api("visibilidade",{id,publicar:false},admin)).status,200);
+  assert.equal((await api("foto/"+modern+"?mini=1")).status,404);
+  assert.equal((await api("remover-foto",{id:modern},admin)).status,200);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM photo_previews WHERE photo=?").get(modern).n,0);
+  assert.equal((await upload(Buffer.concat([prefix,full,thumb]))).status,200);
+  const newPhoto=sqlite.prepare("SELECT max(id) AS id FROM photos WHERE entry=?").get(id).id;
+  assert.equal((await api("excluir-cadastro",{id},admin)).status,200);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM photo_previews WHERE photo=?").get(newPhoto).n,0);
+});

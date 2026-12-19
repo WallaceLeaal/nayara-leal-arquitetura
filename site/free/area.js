@@ -300,7 +300,7 @@ function edit(id){
   $("pictures").replaceChildren();
   for(const f of data.photos.filter(f=>f.entry===id)){
     const img=new Image();
-    img.src="/api/foto/"+f.id;
+    img.src="/api/foto/"+f.id+"?mini=1";
     img.alt=f.alt;
     const card=document.createElement("div");card.className="photo-card";card.append(img,text("p",f.alt));$("pictures").append(card);
     if(!selected.published && data.actor.role!=="editor"){
@@ -393,9 +393,29 @@ function renderPending(){
     const move=text("button","Mover para cima");move.type="button";move.disabled=i===0;
     move.onclick=()=>{if(!busy&&i){[pending[i-1],pending[i]]=[pending[i],pending[i-1]];renderPending()}};
     const remove=text("button","Retirar");remove.type="button";remove.onclick=()=>{if(!busy){pending.splice(i,1);renderPending()}};
-    card.append(item.preview,cover,label,move,remove);$("pending-photos").append(card);
+    card.append(item.preview,cover,text("p",item.info),label,move,remove);
+    if(item.small)card.append(text("p","A imagem original tem resolução baixa; envie um arquivo maior para uma ampliação mais nítida."));$("pending-photos").append(card);
   });
   $("upload-now").hidden=!selected||!pending.length;
+}
+async function optimizePhoto(bitmap,maxEdge,maxBytes,qualities){
+  const canvas=document.createElement("canvas");
+  let edge=Math.min(maxEdge,Math.max(bitmap.width,bitmap.height));
+  try{
+    for(;;){
+      const scale=edge/Math.max(bitmap.width,bitmap.height);
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext("2d");
+      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      for(const quality of qualities){
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
+        if(blob?.type==="image/webp"&&blob.size<=maxBytes)return {blob,width:canvas.width,height:canvas.height};
+      }
+      if(edge<=320)throw Error("Não foi possível otimizar esta imagem. Exporte um JPEG, PNG ou WebP.");
+      edge=Math.max(320,Math.floor(edge*.85));
+    }
+  }finally{canvas.width=canvas.height=1}
 }
 $("upload").elements.file.onchange=run(async()=>{
   if(busy)return;
@@ -408,16 +428,19 @@ $("upload").elements.file.onchange=run(async()=>{
       if(file.size>15000000||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Escolha imagens JPEG, PNG ou WebP de até 15 MB.");
       const bitmap=await createImageBitmap(file);
       try{
-        const canvas=document.createElement("canvas"),scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
-        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-        canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
-        let blob;
-        for(const q of [.87,.74,.6,.45]){blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));if(blob&&blob.size<=700000)break}
-        if(!blob||blob.size>700000)throw Error("Use uma imagem menor.");
-        const preview=document.createElement("canvas");preview.width=240;preview.height=180;
-        preview.getContext("2d").drawImage(canvas,0,0,240,180);
+        if(bitmap.width*bitmap.height>60000000)throw Error("Imagem acima de 60 megapixels. Exporte uma versão menor.");
+        const full=await optimizePhoto(bitmap,3200,1500000,[.94,.9,.86,.82]);
+        const thumb=await optimizePhoto(bitmap,900,160000,[.88,.84,.8]);
+        const preview=document.createElement("canvas");
+        preview.width=thumb.width;preview.height=thumb.height;
+        preview.getContext("2d").drawImage(bitmap,0,0,preview.width,preview.height);
+        preview.setAttribute("aria-label","Prévia da imagem selecionada");
         const alt=document.createElement("input");alt.name="alt";alt.maxLength=180;alt.required=true;alt.placeholder="Ex.: fachada principal";
-        if(data)pending.push({preview,alt,blob});
+        const prefix=new ArrayBuffer(4);new DataView(prefix).setUint32(0,full.blob.size,true);
+        const blob=new Blob([prefix,full.blob,thumb.blob],{type:"application/octet-stream"});
+        const info=full.width+" × "+full.height+" px · "+Math.ceil(full.blob.size/1000)+" KB";
+        const small=Math.max(bitmap.width,bitmap.height)<1200||Math.min(bitmap.width,bitmap.height)<600;
+        if(data)pending.push({preview,alt,blob,info,small});
       }finally{bitmap.close()}
     }
   }finally{busy=false;$("upload").elements.file.value="";if(data)renderPending()}
@@ -425,7 +448,7 @@ $("upload").elements.file.onchange=run(async()=>{
 async function sendPending(id){
   while(pending.length){
     const item=pending[0];
-    await request("foto?id="+id+"&alt="+encodeURIComponent(item.alt.value.trim()),item.blob);
+    await request("foto?id="+id+"&variantes=1&alt="+encodeURIComponent(item.alt.value.trim()),item.blob);
     if(!data)return;
     pending.shift();
     renderPending();

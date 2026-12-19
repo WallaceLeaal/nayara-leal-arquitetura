@@ -138,7 +138,8 @@ async function catalogue(){
       const trigger=element("button",item.title);
       const cover=new Image();
       cover.alt=gallery[0].alt;
-      cover.src="/api/foto/"+gallery[0].id;
+      cover.src="/api/foto/"+gallery[0].id+"?mini=1";
+      cover.decoding="async";
       cover.loading="lazy";
       trigger.prepend(cover);
       trigger.className="project remote";
@@ -154,9 +155,16 @@ async function catalogue(){
         if(!modal.querySelector("img")) for(const f of gallery){
           const img=new Image();
           img.loading="lazy";
+          img.decoding="async";
           img.src="/api/foto/"+f.id;
           img.alt=f.alt;
-          modal.append(img);
+          const enlarge=element("a","Abrir imagem em alta resolução ↗");
+          enlarge.href=img.src;
+          enlarge.target="_blank";
+          enlarge.rel="noopener noreferrer";
+          enlarge.className="remote-photo-link";
+          enlarge.setAttribute("aria-label","Abrir em alta resolução: "+f.alt);
+          modal.append(img,enlarge);
         }
         modal.showModal();
       };

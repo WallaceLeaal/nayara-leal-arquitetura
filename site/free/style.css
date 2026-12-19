@@ -129,7 +129,7 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 #office #team summary{color:var(--office-ink);font-size:1.1rem}
 #office #pictures,#pending-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:.8rem;margin:1rem 0}
 .photo-card{border:1px solid var(--office-border);border-radius:10px;padding:.7rem;min-width:0;display:grid;gap:.55rem;align-content:start}
-#office .photo-card img,#office .photo-card canvas{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;max-height:none;background:#e7eae4}
+#office .photo-card img,#office .photo-card canvas{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:6px;max-height:none;background:#e7eae4}
 #office .photo-card button{font-size:.78rem;padding:.4rem .6rem}
 .photo-picker{border:1px dashed #83958a;padding:1rem;border-radius:8px;background:#f5f7f3}
 .studio:has(#office:not([hidden])) #notice:not(:empty){position:fixed;bottom:1rem;top:auto;right:1rem;left:auto;max-width:min(550px,calc(100vw - 2rem));margin:0;border-radius:10px;background:#263b35;z-index:10;box-shadow:0 8px 28px #0002}
@@ -143,3 +143,7 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 #office button.office-danger{background:#fff;color:#a32329;border:1px solid #bc4347}
 #office button.office-danger:hover{background:#fce8e8;color:#861a20}
 #office button.office-danger:disabled{opacity:.65;cursor:wait}
+
+/* The whole render remains visible, including vertical compositions. */
+.project.remote img,.project.remote:first-child img{object-fit:contain;background:var(--sand)}
+.remote-photo-link{display:block;margin:0 0 1.5rem;text-align:center;font-size:.9rem;text-decoration:underline}

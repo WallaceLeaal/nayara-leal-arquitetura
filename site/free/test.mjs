@@ -73,8 +73,15 @@ try {
   await go("#nav-projects");
   await page.fill("[name=title]","Casa teste");
   await page.locator("#media").waitFor();
-  await page.setInputFiles("[name=file]",["public/images/quarto.jpg","public/images/quarto.jpg"]);
+  const wide=await page.evaluate(()=>{
+    const canvas=document.createElement("canvas");canvas.width=4000;canvas.height=2000;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#789080";ctx.fillRect(0,0,4000,2000);ctx.fillStyle="#ffffff";ctx.fillRect(200,200,500,500);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.setInputFiles("[name=file]",[{name:"quarto.jpg",mimeType:"image/jpeg",buffer:await readFile("public/images/quarto.jpg")},{name:"render-4k.png",mimeType:"image/png",buffer:Buffer.from(wide,"base64")}]);
   await page.locator("#pending-photos canvas").nth(1).waitFor();
+  assert.deepEqual(await page.locator("#pending-photos canvas").nth(1).evaluate(c=>[c.width,c.height]),[900,450]);
+  await page.getByText(/3200 × 1600 px/).waitFor();
   await page.locator("#pending-photos [name=alt]").nth(0).fill("Quarto teste");
   await page.locator("#pending-photos [name=alt]").nth(1).fill("Segunda foto");
   await go("#save");
@@ -85,7 +92,9 @@ try {
   await go("#publish");
   await page.getByText("Voltar a rascunho",{exact:true}).waitFor();
   await visitor.goto(url);
+  assert.match(await visitor.locator(".remote img").getAttribute("src"),/\?mini=1$/);
   await visitor.locator(".remote").click();
+  assert.deepEqual(await visitor.locator("dialog img").nth(1).evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[3200,1600]);
   await visitor.locator("dialog img").evaluate(img=>img.decode());
   await go("#publish");
   await page.getByText("Publicar no site",{exact:true}).waitFor();
