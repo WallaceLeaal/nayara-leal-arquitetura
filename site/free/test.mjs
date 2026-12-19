@@ -40,6 +40,9 @@ try {
     assert.equal(await page.locator("#degrees").textContent(),"46°");
     await page.evaluate(()=>scrollTo(0,0));
     assert.equal(await page.locator("h1").count(),1);
+    assert.ok(await page.evaluate(() => Boolean(document.querySelector("#projetos").compareDocumentPosition(document.querySelector("#sobre")) & Node.DOCUMENT_POSITION_FOLLOWING)), "Projetos devem aparecer antes da apresentação");
+    assert.equal(await page.locator(".project img").first().evaluate(img=>getComputedStyle(img).objectFit),"contain");
+    assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).getPropertyValue("--wine").trim()),"#33443a");
     assert.equal(await page.locator('a[href^="https://wa.me/5511999990000"]').count(),1);
     assert.ok(await page.locator('a[href*="instagram.com/arquitetanayaraleal"]').count());
     if (width < 640) await page.getByText("Menu",{exact:true}).click();
