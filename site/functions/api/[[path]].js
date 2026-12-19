@@ -1,3 +1,4 @@
+import {categoryFor,ensureProjectCategory} from "../../lib/catalogue.mjs";
 import {crmSchema,crmAction} from "../../lib/crm.mjs";
 import {unpackPhoto,PACKED_MAX,LEGACY_MAX} from "../../lib/photo.mjs";
 import {policy,alertOwner,verifyChallenge,readLimited,securitySchema,setup,verifyFactor} from "../../lib/security.mjs";
@@ -11,7 +12,7 @@ const ddl = [
   "CREATE TABLE IF NOT EXISTS counts(day TEXT, kind TEXT, n INTEGER, PRIMARY KEY(day,kind))",
   ...teamSchema,
   ...crmSchema,
-  "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0, category TEXT NOT NULL DEFAULT 'outros')",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
   "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)",
   "CREATE TABLE IF NOT EXISTS photo_previews(photo INTEGER PRIMARY KEY, data BLOB NOT NULL)",
@@ -45,7 +46,7 @@ export async function onRequest({request,env,waitUntil}) {
     if(!db) return fail("Banco ainda não conectado.",503);
     if(!initialized.has(db)) {
       await db.batch(ddl.map(statement=>db.prepare(statement)));
-
+      await ensureProjectCategory(db);
       initialized.add(db);
     }
     const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s);
@@ -185,14 +186,16 @@ export async function onRequest({request,env,waitUntil}) {
       const title=clean(input.title,110), detail=clean(input.detail,800), link=clean(input.link,300);
       if(editor && input.kind!=="projeto") return fail("Acesso restrito.",403);
       if(!title || !["projeto","parceiro"].includes(input.kind)) return fail("Confira o nome e o tipo.");
+      let category;
+      try {category=categoryFor(input.kind,input.category)}catch(error){return fail(error.message)}
       if(link && !URL.canParse(link)) return fail("URL inválida.");
       if(link && new URL(link).protocol!=="https:") return fail("Use um link HTTPS.");
       if(id) {
-        const updated=await sql("UPDATE entries SET title=?,detail=?,link=? WHERE id=? AND kind=? AND (?=0 OR published=0)",title,detail,link,id,input.kind,editor?1:0).run();
+        const updated=await sql("UPDATE entries SET title=?,detail=?,link=?,category=COALESCE(?,category) WHERE id=? AND kind=? AND (?=0 OR published=0)",title,detail,link,category,id,input.kind,editor?1:0).run();
         if(!updated.meta.changes) return fail("Projeto indisponível para edição.",403);
       }
       else {
-        const row=await sql("INSERT INTO entries(kind,title,detail,link) VALUES(?,?,?,?) RETURNING id",input.kind,title,detail,link).first();
+        const row=await sql("INSERT INTO entries(kind,title,detail,link,category) VALUES(?,?,?,?,?) RETURNING id",input.kind,title,detail,link,category??"outros").first();
         await audit("Criação de "+input.kind,row.id).run();
         return json(row);
       }
