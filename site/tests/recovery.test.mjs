@@ -299,3 +299,50 @@ test("fotos em duas resoluções, fallback legado e proteção das miniaturas",a
   assert.equal((await api("excluir-cadastro",{id},admin)).status,200);
   assert.equal(sqlite.prepare("SELECT count(*) n FROM photo_previews WHERE photo=?").get(newPhoto).n,0);
 });
+
+test("CRM privado: cadastro, edição, filtros de dados, histórico e exclusão",async()=>{
+  const admin=await signIn();
+  const token=await invite(admin,"architect");
+  assert.equal((await api("aceitar-convite",{token,password})).status,200);
+  const architect=await signIn(member.email);
+  const contact={name:"Contato teste",email:"cliente@example.test",phone:"(19) 99999-0000",city:"Porto Ferreira",state:"SP",project:"Residência",source:"indicacao",stage:"novo",value_cents:125000,next_contact:"2026-12-30"};
+  assert.equal((await api("crm")).status,401);
+  assert.equal((await api("crm-salvar",contact)).status,401);
+  assert.equal((await api("crm-salvar",contact,architect,"https://other.example.org")).status,403);
+  assert.equal((await api("crm-salvar",undefined,architect)).status,405);
+  for(const invalid of [{stage:"owner"},{source:"x"},{name:""},{value_cents:-1},{value_cents:1.5},{next_contact:"2026-02-30"},{email:"invalido"},{state:"XX"},{phone:"abc"},{id:"0"}])
+    assert.equal((await api("crm-salvar",{...contact,...invalid},architect)).status,400);
+  const created=await api("crm-salvar",contact,architect);
+  assert.equal(created.status,200);const {id}=await created.json();
+  assert.ok(id);
+  let list=(await (await api("crm",undefined,admin)).json()).contacts;
+  assert.deepEqual(Object.fromEntries(Object.keys(contact).map(k=>[k,list.find(c=>c.id===id)[k]])),contact);
+  assert.equal((await api("crm-salvar",{...contact,id,stage:"proposta",value_cents:150000},architect)).status,200);
+  assert.equal((await api("crm-anotar",{id,note:"Reunião marcada."},architect)).status,200);
+  assert.equal((await api("crm-anotar",{id,note:""},architect)).status,400);
+  list=(await (await api("crm",undefined,admin)).json()).contacts;
+  assert.equal(list.find(c=>c.id===id).stage,"proposta");
+  assert.equal(list.find(c=>c.id===id).value_cents,150000);
+  const history=(await (await api("crm-historico?id="+id,undefined,admin)).json()).history;
+  assert.deepEqual(history.map(h=>h.kind),["nota","etapa","criado"]);
+  assert.equal(history[1].detail,"novo|proposta");
+  assert.equal(history[0].detail,"Reunião marcada.");
+  const publicData=await (await api("acervo")).text();
+  assert.ok(!publicData.includes(contact.email)&&!publicData.includes(contact.phone)&&!publicData.includes(id));
+  assert.equal((await api("crm-historico?id="+id)).status,401);
+  assert.equal((await api("crm-excluir",{id},architect)).status,200);
+  assert.equal((await api("crm-historico?id="+id,undefined,admin)).status,404);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM crm_history WHERE contact=?").get(id).n,0);
+  assert.equal((await api("crm-excluir",{id},admin)).status,404);
+});
+
+test("colaborador não pode consultar nem alterar CRM diretamente pela API",async()=>{
+  const admin=await signIn();
+  const token=await invite(admin,"editor");
+  assert.equal((await api("aceitar-convite",{token,password})).status,200);
+  const editor=await signIn(member.email);
+  for(const route of ["crm","crm-historico?id="+crypto.randomUUID()])
+    assert.equal((await api(route,undefined,editor)).status,403);
+  for(const route of ["crm-salvar","crm-anotar","crm-excluir"])
+    assert.equal((await api(route,{id:crypto.randomUUID()},editor)).status,403);
+});

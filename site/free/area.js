@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id);
 let data, selected, recoveryEnabled = false;
 let view="overview", pending=[], busy=false;
+let crmContacts=null, crmId=null, crmEpoch=0;
 let inviting=false, mfa=false, sealed="", siteKey="", widget;
 function clearEnrollment(){
   sealed="";
@@ -128,6 +129,9 @@ function signedOut() {
   $("login").reset();
   $("office").hidden=true;
   data=null;
+  crmContacts=null;crmId=null;crmEpoch++;
+  for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
+  $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-history-panel").hidden=true;
   selected=null;
   view="overview";
   pending=[];
@@ -243,15 +247,17 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
 function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience"].includes(next)&&data.actor.role==="editor"))next="overview";
-  if(view!==next)$("search-entries").value="";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value=""}}
   view=next;
   $("view-title").textContent=viewTitles[next];
   $("overview").hidden=next!=="overview";
+  $("crm").hidden=next!=="crm";
+  if(next==="crm")renderCrm();
   $("audience").hidden=data.actor.role==="editor"||!["overview","audience"].includes(next);
   $("content").hidden=!["projects","partners"].includes(next);
   $("team").hidden=next!=="team";if(next==="team")$("team").open=true;
@@ -318,7 +324,11 @@ async function refresh(id){
   idleTimer=setTimeout(()=>{signedOut();accessMode("login","Sessão encerrada por inatividade.")},1800000);
   const editor=data.actor.role==="editor";
   $("identity").textContent=data.actor.name+" · "+roles[data.actor.role];
-  $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;
+  $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
+  $("crm-overview").hidden=editor;
+  if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
+  if(!data)return;
+  renderCrmSummary();
   $("nav-team").hidden=data.actor.role!=="owner";$("nav-admin").hidden=data.actor.role!=="owner";
   renderTeam();
   renderOverview();
@@ -519,4 +529,132 @@ $("invite").onsubmit=run(async()=>{
   $("invite").reset();
   await refresh();
   $("notice").textContent="Convite enviado. Validade de 24 horas.";
+});
+
+const crmStages={novo:"Novo contato",atendimento:"Em atendimento",reuniao:"Reunião agendada",proposta:"Proposta enviada",negociacao:"Em negociação",fechado:"Contrato fechado",perdido:"Perdido"};
+const crmMoney=cents=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
+const crmDay=()=>new Date(Date.now()-10800000).toISOString().slice(0,10);
+const crmOpen=c=>!["fechado","perdido"].includes(c.stage);
+async function loadCrm(){
+  const active=data;
+  const result=await request("crm");
+  if(data!==active)return;
+  crmContacts=result.contacts;
+}
+function renderCrmSummary(){
+  const target=$("crm-numbers");target.replaceChildren();
+  if(!crmContacts){target.append(text("p","Dados comerciais indisponíveis. Recarregue a página."));return}
+  const contacts=crmContacts,open=contacts.filter(crmOpen),closed=contacts.filter(c=>c.stage==="fechado").length,lost=contacts.filter(c=>c.stage==="perdido").length;
+  const numbers=[
+    ["Novos contatos",format(contacts.filter(c=>c.stage==="novo").length)],
+    ["Propostas e negociações",format(contacts.filter(c=>["proposta","negociacao"].includes(c.stage)).length)],
+    ["Clientes com contrato fechado",format(closed)],
+    ["Valor estimado em aberto",crmMoney(open.reduce((sum,c)=>sum+(c.value_cents??0),0))],
+    ["Taxa de conversão",closed+lost?new Intl.NumberFormat("pt-BR",{style:"percent",maximumFractionDigits:1}).format(closed/(closed+lost)):"—"],
+    ["Retornos para hoje ou atrasados",format(open.filter(c=>c.next_contact&&c.next_contact<=crmDay()).length)]
+  ];
+  for(const [label,value] of numbers){const card=text("div",label);card.className="kpi";card.append(text("strong",value));target.append(card)}
+}
+function renderCrm(){
+  const list=$("crm-list"),funnel=$("crm-funnel");list.replaceChildren();funnel.replaceChildren();
+  if(!crmContacts){list.append(text("p","Dados indisponíveis. Recarregue a página."));$("crm-list-count").textContent="";$("crm-save").disabled=true;return}
+  $("crm-save").disabled=false;
+  const filter=$("crm-filter").value,search=$("crm-search").value.trim().toLocaleLowerCase("pt-BR");
+  const contacts=crmContacts.filter(c=>(!filter||c.stage===filter)&&[c.name,c.city,c.state,c.email,c.phone,c.project].join(" ").toLocaleLowerCase("pt-BR").includes(search));
+  for(const [key,label] of Object.entries(crmStages)){
+    const button=text("button",label);button.type="button";button.setAttribute("aria-pressed",String(filter===key));
+    button.append(text("strong",format(crmContacts.filter(c=>c.stage===key).length)));
+    button.onclick=()=>{if(!busy){$("crm-filter").value=filter===key?"":key;renderCrm()}};
+    funnel.append(button);
+  }
+  $("crm-list-count").textContent=format(contacts.length)+(contacts.length===1?" contato":" contatos");
+  for(const c of contacts){
+    const button=text("button",c.name);button.type="button";button.setAttribute("aria-pressed",String(c.id===crmId));
+    const place=[c.city,c.state].filter(Boolean).join(" / ");
+    button.append(text("small",[crmStages[c.stage],place,c.project].filter(Boolean).join(" · ")));
+    if(crmOpen(c)&&c.next_contact&&c.next_contact<=crmDay())button.append(text("small","Retorno pendente · "+c.next_contact.split("-").reverse().join("/")));
+    button.onclick=()=>{if(!busy){crmSelect(c.id);renderCrm();$("crm-form-title").scrollIntoView({block:"nearest"})}};
+    list.append(button);
+  }
+  if(!contacts.length)list.append(text("p",search||filter?"Nenhum contato encontrado.":"Nenhum contato cadastrado."));
+}
+async function crmHistory(id){
+  const seq=++crmEpoch,history=$("crm-history");history.replaceChildren(text("li","Carregando histórico…"));
+  try{
+    const result=await request("crm-historico?id="+encodeURIComponent(id));
+    if(seq!==crmEpoch||!data||crmId!==id)return;
+    history.replaceChildren();
+    for(const event of result.history){
+      let detail=event.detail;
+      if(event.kind==="criado")detail="Cadastro criado · "+(crmStages[detail]||detail);
+      if(event.kind==="etapa"){const [from,to]=detail.split("|");detail="Etapa: "+crmStages[from]+" → "+crmStages[to]}
+      const li=document.createElement("li");
+      li.append(text("small",new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(event.at*1000))+" · "+event.actor),text("div",detail));
+      history.append(li);
+    }
+  }catch(error){if(seq===crmEpoch&&data)history.replaceChildren(text("li",error.message))}
+}
+function crmSelect(id){
+  crmEpoch++;crmId=null;
+  const contact=crmContacts?.find(c=>c.id===id),form=$("crm-form");
+  form.reset();$("crm-note-form").reset();$("crm-history").replaceChildren();
+  if(contact){
+    crmId=contact.id;
+    for(const key of ["name","phone","email","city","state","project","source","stage","next_contact"])form.elements[key].value=contact[key];
+    form.elements.value.value=contact.value_cents===null?"":(contact.value_cents/100).toFixed(2);
+  }
+  $("crm-form-title").textContent=contact?"Editar contato":"Novo contato";
+  $("crm-save").textContent=contact?"Salvar alterações":"Salvar contato";
+  $("crm-delete").hidden=!contact;
+  $("crm-history-panel").hidden=!contact;
+  if(contact)crmHistory(contact.id);
+}
+$("crm-search").oninput=renderCrm;
+$("crm-filter").onchange=renderCrm;
+$("open-crm").onclick=()=>{if(discardPending())showView("crm",true)};
+$("crm-new").onclick=()=>{if(!busy){crmSelect();renderCrm();$("crm-form").elements.name.focus()}};
+$("crm-form").onsubmit=run(async()=>{
+  if(busy||!data||!crmContacts)return;
+  busy=true;
+  try {
+    const fields=Object.fromEntries(new FormData($("crm-form")));
+    fields.value_cents=fields.value===""?null:Math.round(Number(fields.value)*100);
+    delete fields.value;
+    if(crmId)fields.id=crmId;
+    const result=await request("crm-salvar",fields);
+    if(!data)return;
+    crmId=result.id;
+    $("crm-save").textContent="Salvar alterações";
+    await loadCrm();
+    if(!data)return;
+    $("crm-filter").value="";$("crm-search").value="";
+    crmSelect(result.id);renderCrm();renderCrmSummary();
+    $("notice").textContent="Contato salvo.";
+  }finally{busy=false}
+});
+$("crm-note-form").onsubmit=run(async()=>{
+  if(busy||!crmId||!data)return;
+  busy=true;const id=crmId;
+  try{
+    await request("crm-anotar",{id,note:$("crm-note-form").elements.note.value});
+    if(!data)return;
+    $("crm-note-form").reset();await crmHistory(id);
+    $("notice").textContent="Atendimento registrado.";
+  }finally{busy=false}
+});
+$("crm-delete").onclick=run(async()=>{
+  if(busy||!crmId||!data)return;
+  const contact=crmContacts.find(c=>c.id===crmId);
+  if(!contact||!confirm('Excluir permanentemente "'+contact.name+'" e seu histórico de atendimento? Esta ação não pode ser desfeita.'))return;
+  busy=true;
+  try{
+    await request("crm-excluir",{id:contact.id});
+    if(!data)return;
+    crmContacts=crmContacts.filter(c=>c.id!==contact.id);
+    crmSelect();renderCrm();renderCrmSummary();
+    await loadCrm();
+    if(!data)return;
+    renderCrm();renderCrmSummary();$("crm-new").focus();
+    $("notice").textContent="Contato excluído.";
+  }finally{busy=false}
 });

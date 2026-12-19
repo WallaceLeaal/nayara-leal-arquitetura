@@ -1,3 +1,4 @@
+import {testCrm} from "./test-crm.mjs";
 import {testSecondFactor} from "./test-security.mjs";
 import {testRecovery} from "./test-recovery.mjs";
 import {firstLogin} from "./test-team.mjs";
@@ -69,6 +70,7 @@ try {
   const go=async id=>page.locator(id).click();
   const api=(route,body)=>page.evaluate(async ([r,b])=>(await fetch("/api/"+r,b?{method:"POST",body:JSON.stringify(b)}:{})).status,[route,body]);
   await firstLogin(page,url);
+  await testCrm(page);
   assert.equal(await api("ativar",{code,password:crypto.randomUUID()}),403);
   await go("#nav-projects");
   await page.fill("[name=title]","Casa teste");

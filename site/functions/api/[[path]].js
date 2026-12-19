@@ -1,3 +1,4 @@
+import {crmSchema,crmAction} from "../../lib/crm.mjs";
 import {unpackPhoto,PACKED_MAX,LEGACY_MAX} from "../../lib/photo.mjs";
 import {policy,alertOwner,verifyChallenge,readLimited,securitySchema,setup,verifyFactor} from "../../lib/security.mjs";
 import {ensureOwner, normalize, teamAction, teamSchema} from "../../lib/team.mjs";
@@ -9,6 +10,7 @@ const ddl = [
   "CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, verifier TEXT)",
   "CREATE TABLE IF NOT EXISTS counts(day TEXT, kind TEXT, n INTEGER, PRIMARY KEY(day,kind))",
   ...teamSchema,
+  ...crmSchema,
   "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
   "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)",
@@ -142,6 +144,7 @@ export async function onRequest({request,env,waitUntil}) {
     if(post && ["aceitar-convite","convidar","desativar"].includes(route))
       return await teamAction({mfa,route,request,actor,sql,env,now,derive,hash,json,fail,cookie});
     if(!actor) return fail("Entre para acessar o painel.",401);
+    if(route==="crm"||route.startsWith("crm-"))return await crmAction({route,post,request,url,actor,sql,list,db,now,json,fail});
     if(!post && route==="painel") return json({
       actor,
       team:actor.role==="owner" ? await list(`SELECT name,email,role,

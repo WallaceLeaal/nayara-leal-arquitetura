@@ -48,7 +48,7 @@ export async function firstLogin(page,url) {
     await page.click("#exit");
     await page.locator("#login").waitFor();
     await login("draft@example.org",await activate());
-    for(const id of ["team","publish","audience"]) assert.ok(await page.locator("#"+id).isHidden());
+    for(const id of ["team","publish","audience","nav-crm","crm-overview"]) assert.ok(await page.locator("#"+id).isHidden());
     await page.click("#exit");
     await page.locator("#login").waitFor();
     await login(env.OFFICE_OWNER_EMAIL,password);
