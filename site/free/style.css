@@ -164,3 +164,103 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 #office #crm-history small{display:block;color:var(--office-sub);font-size:.75rem;margin-bottom:.3rem}
 @media(max-width:640px){#office .crm-fields{grid-template-columns:1fr}#office .crm-funnel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #office #crm-numbers strong{font-size:clamp(1.1rem,2.3vw,1.65rem);overflow-wrap:anywhere}
+
+/* Public portfolio — editorial architecture identity. The office keeps its own tokens. */
+body:not(.studio) {
+  --paper:#f6f4ef; --sand:#e9e5dc; --ink:#222925; --muted:#525b55;
+  --wine:#33443a; --line:#c9cec4; --accent:#a9906d;
+  --serif: "Baskerville", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: 1rem;
+}
+body:not(.studio) .frame {width:min(100% - clamp(2.5rem,8vw,9rem),88rem)}
+body:not(.studio) h2 {font-size:clamp(2.35rem,4.7vw,4.6rem);line-height:1.07;letter-spacing:-.045em}
+body:not(.studio) .header {min-height:5.5rem;padding:1rem clamp(1.25rem,4vw,4.5rem);border-bottom:1px solid var(--line);background:var(--paper)}
+body:not(.studio) .brand span {font-size:1.8rem;font-style:normal;letter-spacing:-.045em}
+body:not(.studio) .brand small {font-size:.64rem;font-weight:600;letter-spacing:.14em}
+body:not(.studio) .header nav {gap:clamp(.65rem,2.1vw,2rem)}
+body:not(.studio) .header nav a {font-weight:500;font-size:.9rem}
+body:not(.studio) .header .nav-contact {background:var(--wine);color:white;border:1px solid var(--wine);padding-inline:1.35rem}
+body:not(.studio) .header .nav-contact:hover {background:#24372b}
+body:not(.studio) .hero {display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);min-height:clamp(34rem,78svh,52rem);align-items:stretch;background:#26352d;color:#faf7ef}
+body:not(.studio) .hero::after {content:none}
+body:not(.studio) .hero-image {grid-column:2;grid-row:1;position:relative;height:100%;min-width:0;z-index:0}
+body:not(.studio) .hero-image img {object-fit:cover;object-position:50% 56%}
+body:not(.studio) .hero-content {grid-column:1;grid-row:1;align-self:center;min-width:0;padding:clamp(2rem,4.2vw,5.5rem);max-width:none}
+body:not(.studio) .hero h1 {font-size:clamp(3rem,5.15vw,5.8rem);line-height:1.01;letter-spacing:-.055em}
+body:not(.studio) .hero .overline {color:#e0d4be;letter-spacing:.15em;font-size:.72rem;margin-bottom:1.8rem}
+body:not(.studio) .hero p {max-width:34ch;color:#f1eee5;margin:1.65rem 0 2rem}
+body:not(.studio) .hero .button {color:#25382d;background:#f4f0e4;border:1px solid #f4f0e4;font-weight:600;min-height:3.25rem;transition:background .2s,color .2s}
+body:not(.studio) .hero .button:hover {background:#e4dac4;transform:none}
+body:not(.studio) .slides {z-index:2;top:auto;right:1.25rem;bottom:1.25rem;background:#26352de8;gap:.35rem;border:1px solid #f6f4ef80;backdrop-filter:none}
+body:not(.studio) .slides button:hover {background:#505e53}
+body:not(.studio) .categories {background:#ebe9e1;color:#33443a;padding-inline:clamp(1rem,4vw,4.5rem);font-size:.76rem;letter-spacing:.09em}
+body:not(.studio) .categories li {padding:1.3rem .4rem}
+body:not(.studio) .portfolio {border-top:0;padding-block:clamp(3.75rem,7vw,7rem)}
+body:not(.studio) .portfolio-heading {align-items:flex-end;margin-bottom:clamp(1.75rem,3vw,3rem)}
+body:not(.studio) .portfolio-heading h2 {max-width:16ch}
+body:not(.studio) .project-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:clamp(1.25rem,2.6vw,2.6rem)}
+body:not(.studio) .project:first-child {grid-row:auto}
+body:not(.studio) .project {min-width:0;display:block;align-self:stretch;overflow-wrap:anywhere}
+body:not(.studio) .project img,body:not(.studio) .project:first-child img {aspect-ratio:16/10;object-fit:contain;object-position:center;background:#e6e3db}
+body:not(.studio) .project figcaption {display:grid;gap:.4rem;padding:.9rem 0 1rem;border-bottom:1px solid var(--line);font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.2}
+body:not(.studio) .project figcaption span {font-size:.7rem;font-weight:650;letter-spacing:.1em;text-transform:uppercase}
+body:not(.studio) .project.remote {font:clamp(1.25rem,2vw,1.65rem)/1.2 var(--serif);border-bottom:1px solid var(--line);padding-bottom:1rem}
+body:not(.studio) .portfolio-link {margin-top:2.2rem;border:1px solid var(--wine);display:inline-flex;align-items:center;min-height:48px;padding:.65rem 1.3rem;text-decoration:none;font-size:.9rem;font-weight:600}
+body:not(.studio) .portfolio-link:hover {background:var(--wine);color:var(--paper)}
+body:not(.studio) .about {grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:clamp(2rem,7vw,7rem);border-top:1px solid var(--line);padding-block:clamp(3.75rem,7vw,7rem)}
+body:not(.studio) .portrait {max-width:32rem;margin-inline:auto}
+body:not(.studio) .portrait img {aspect-ratio:4/5;object-position:center 54%}
+body:not(.studio) .label {font-size:.72rem;font-weight:650;letter-spacing:.14em}
+body:not(.studio) blockquote {border-left-color:#9d886a;color:var(--wine);line-height:1.25;margin-top:2rem}
+body:not(.studio) .services {background:#26352d;color:#f6f4ef;padding-block:clamp(3.5rem,7vw,6.5rem)}
+body:not(.studio) .service-list {gap:1.5rem 2rem;margin-top:2.75rem}
+body:not(.studio) .service-list > div {border-top:1px solid #9caa98;padding-top:1.4rem}
+body:not(.studio) .service-list dt {color:#f4eddf}
+body:not(.studio) .service-list dd {color:#e1e4db}
+body:not(.studio) .method {padding-block:clamp(3.25rem,7vw,6.5rem)}
+body:not(.studio) .method-diagram svg {display:none}
+body:not(.studio) .steps {counter-reset:stage;border-left:0;padding-left:0;margin-top:2.4rem;gap:1.5rem}
+body:not(.studio) .steps li {counter-increment:stage;border-top:1px solid var(--line);padding-top:1.25rem}
+body:not(.studio) .steps li::before {content:"0" counter(stage);display:block;color:var(--muted);font-size:.75rem;letter-spacing:.08em;font-variant-numeric:tabular-nums;margin-bottom:.85rem}
+body:not(.studio) .solar {background:#e6e8df;padding-block:clamp(3rem,6vw,5.5rem)}
+body:not(.studio) .solar input {accent-color:var(--wine)}
+body:not(.studio) .location,body:not(.studio) .partners {padding-block:clamp(3rem,6vw,5.5rem)}
+body:not(.studio) .contact,body:not(.studio) .footer {background:#26352d;color:#f6f4ef}
+body:not(.studio) .contact h2 {font-size:clamp(3rem,6.7vw,7.1rem);line-height:1}
+body:not(.studio) .contact .button {color:#26352d;background:#f6f4ef}
+body:not(.studio) .contact .button:hover {background:#e4dac4}
+body:not(.studio) .footer-inner {border-color:#7b8a79;padding-block:1.7rem}
+body:not(.studio) .footer-inner > a:not(.brand) {font-size:.84rem}
+body:not(.studio) .portfolio-detail {gap:1.8rem}
+body:not(.studio) .portfolio-detail .zoom img {max-height:80svh;object-fit:contain}
+body:not(.studio) dialog {color:var(--ink)}
+@media(max-width:1000px){
+  body:not(.studio) .hero h1 {font-size:clamp(2.8rem,5.2vw,4.4rem)}
+  body:not(.studio) .project-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:641px) and (max-width:850px){
+  body:not(.studio) .hero {grid-template-columns:minmax(0,1fr);min-height:0}
+  body:not(.studio) .hero-image {grid-column:1;grid-row:1;aspect-ratio:16/9;height:auto}
+  body:not(.studio) .hero-content {grid-column:1;grid-row:2;padding:2.5rem clamp(2rem,6vw,4rem)}
+  body:not(.studio) .hero h1 {font-size:clamp(3.2rem,7vw,4.8rem)}
+  body:not(.studio) .slides {top:1rem;right:1rem;bottom:auto}
+}
+@media(max-width:640px){
+  body:not(.studio) .header {min-height:0;padding:.9rem 1.25rem}
+  body:not(.studio) .header nav {gap:0}
+  body:not(.studio) .header .nav-contact {padding:.5rem .75rem;margin-top:.4rem}
+  body:not(.studio) .hero {grid-template-columns:minmax(0,1fr);min-height:0}
+  body:not(.studio) .hero-image {grid-column:1;grid-row:1;aspect-ratio:5/3;height:auto}
+  body:not(.studio) .hero-content {grid-column:1;grid-row:2;padding:2rem 1.25rem 2.5rem}
+  body:not(.studio) .hero h1 {font-size:clamp(2.65rem,9.5vw,4rem)}
+  body:not(.studio) .hero .overline {margin-bottom:1rem}
+  body:not(.studio) .hero p {margin:1rem 0 1.6rem}
+  body:not(.studio) .slides {top:.65rem;right:.65rem;bottom:auto}
+  body:not(.studio) .categories {padding-inline:0;letter-spacing:0;font-size:.68rem}
+  body:not(.studio) .categories li {padding:1rem .15rem}
+  body:not(.studio) .project-grid,body:not(.studio) .about {grid-template-columns:minmax(0,1fr)}
+  body:not(.studio) .project-grid {gap:1.75rem}
+  body:not(.studio) .about {gap:1.75rem}
+  body:not(.studio) .steps {gap:1.3rem}
+  body:not(.studio) .contact .button {width:100%;margin-right:0}
+}
