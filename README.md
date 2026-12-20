@@ -364,3 +364,10 @@ D1 cria as novas tabelas de obras, etapas e lançamentos automaticamente ao inic
 ### Visualização estática no celular (rede Wi-Fi privada)
 
 Com o PC ligado, na raiz execute `npm run preview:mobile`. O terminal gera a prévia e mostra os endereços IPv4 locais. No celular conectado à mesma rede privada, abra o endereço exibido para o adaptador Wi-Fi. Se houver mais de um, use `ipconfig` para localizá-lo. Esta prévia **só serve os arquivos estáticos**, não o painel, CRM ou API do D1; encerre com Ctrl+C. Não abra portas no roteador. Para validar login, formulários e dados dinâmicos pelo celular, utilize uma prévia HTTPS autorizada e configurada, com banco de testes separado. Não flexibilize as proteções de autenticação para acesso pela rede local.
+
+
+## Auditoria de experiência (Lighthouse)
+
+No GitHub, abra **Actions → Auditoria de experiência** e selecione a execução do pull request. A auditoria gera relatórios HTML e JSON de seis páginas, com simulação de celular e desktop. O resumo apresenta desempenho, acessibilidade, boas práticas, LCP, TBT e CLS; o artefato `auditoria-lighthouse` contém os relatórios completos.
+
+A prévia roda em `127.0.0.1:8791`, com SQLite descartável e projeto fictício. Não usa D1 remoto, segredos ou dados de clientes; não publica o site. As notas são medições de laboratório, não dados reais de visitantes. A revisão manual com teclado, leitor de tela, zoom e celular real continua necessária, assim como a auditoria da versão publicada (SEO e métricas de campo).
