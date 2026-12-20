@@ -58,8 +58,8 @@ const brand = '<a class="brand" href="/"><span>Nayara Leal</span><small>Arquitet
 const contact = `<section class="contact" id="contato"><div class="frame contact-inner"><h2>Faça seu <em>orçamento.</em></h2>
 <div><p>Conte em que etapa você está e o que gostaria de construir ou transformar.</p>
 <a class="button button-light" href="/orcamento">Solicitar orçamento</a>
-${whatsapp ? `<a class="button button-light" href="${whatsapp}">Conversar pelo WhatsApp</a>` : ""}
-<a class="button button-light" href="${instagram}">Conversar pelo Instagram</a></div></div></section>`;
+${whatsapp ? `<a data-contact="whatsapp" class="button button-light" href="${whatsapp}">Conversar pelo WhatsApp</a>` : '<a data-contact="whatsapp" class="button button-light" hidden>Conversar pelo WhatsApp</a>'}
+<a data-contact="instagram" class="button button-light" href="${instagram}">Conversar pelo Instagram</a><a data-contact="email" class="button button-light" hidden>Enviar e-mail</a></div></div></section>`;
 const routes = [];
 async function page(path,title,description,body,image="/images/fachada.webp") {
   const url = origin + path;
@@ -78,7 +78,7 @@ ${index ? `<link rel="canonical" href="${url}"><meta property="og:url" content="
 <body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="header">${brand}
 <button class="menu-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#servicos">Serviços</a><a href="/#metodo">Método</a><a href="/portfolio">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
-${body}${path==="/orcamento"?contact.replace('<a class="button button-light" href="/orcamento">Solicitar orçamento</a>',""):contact}</main><footer class="footer"><div class="frame footer-inner">${brand}<a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/area">Área da Nayara</a><a href="${instagram}">@arquitetanayaraleal</a></div></footer></body></html>`);
+${body}${path==="/orcamento"?contact.replace('<a class="button button-light" href="/orcamento">Solicitar orçamento</a>',""):contact}</main><footer class="footer"><div class="frame footer-inner">${brand}<a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/area">Área da Nayara</a><a data-contact="instagram-footer" href="${instagram}">@arquitetanayaraleal</a></div></footer></body></html>`);
 }
 function img(f,i,grid=false) {
   return `<img width="${f.width}" height="${f.height}" src="${f.src}" srcset="${f.width>f.smallWidth?`${f.small} ${f.smallWidth}w, `:""}${f.src} ${f.width}w" sizes="${grid?"(max-width:640px) 95vw, (max-width:1000px) 45vw, 29vw":"(max-width:640px) 95vw, 82vw"}" alt="${f.alt}" loading="${i ? "lazy":"eager"}" decoding="async">`;
