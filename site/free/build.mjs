@@ -16,6 +16,15 @@ const output = preview ? "out/preview" : "out/pages";
 const save = (name, data) => writeFile(output + "/" + name, data);
 await rm(output, { recursive: true, force: true });
 await mkdir(output + "/images", { recursive: true });
+await mkdir(output + "/fonts", { recursive: true });
+for (const weight of ["regular","bold","italic"]) {
+  await save("fonts/jost-"+weight+".woff",Buffer.from((await read("free/fonts/jost-"+weight+".woff.b64")).trim(),"base64"));
+}
+await copyFile("free/fonts/OFL-Jost.txt",output+"/fonts/OFL-Jost.txt");
+await copyFile("free/favicon.svg",output+"/favicon.svg");
+for(const [size,name] of [[32,"favicon-32.png"],[180,"apple-touch-icon.png"]]){
+  await sharp("free/favicon.svg").resize(size,size).png().toFile(output+"/"+name);
+}
 const projects = [];
 async function picture(name, source, alt) {
   const src = "/images/" + name + ".webp";
@@ -74,7 +83,7 @@ async function page(path,title,description,body,image="/images/fachada.webp") {
 ${index ? `<link rel="canonical" href="${url}"><meta property="og:url" content="${url}"><meta property="og:image" content="${origin+image}">` : '<meta name="robots" content="noindex">'}
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
 <script type="application/ld+json">${JSON.stringify(data)}</script>
-<link rel="stylesheet" href="/style.css"><script src="/ui.js" defer></script></head>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css"><script src="/ui.js" defer></script></head>
 <body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="header">${brand}
 <button class="menu-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
 <nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#servicos">Serviços</a><a href="/#metodo">Método</a><a href="/portfolio">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
