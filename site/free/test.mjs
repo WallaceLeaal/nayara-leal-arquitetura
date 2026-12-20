@@ -19,7 +19,7 @@ const server = createServer(async (req,res) => {
   let file = new URL(req.url,"http://localhost").pathname.slice(1) || "index.html";
   if (!extname(file)) file += ".html";
   if (!assets.includes(file)) return res.writeHead(404).end();
-  res.setHeader("Content-Type",({".webp":"image/webp",".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript"})[extname(file)] || "text/plain");
+  res.setHeader("Content-Type",({".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".woff":"font/woff",".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript"})[extname(file)] || "text/plain");
   res.end(await readFile(root + "/" + file));
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -33,6 +33,10 @@ try {
     page.on("pageerror",e=>errors.push(e.message));
     page.on("response",r=>{if (!r.ok()) errors.push(r.url())});
     await page.goto(url);
+    await page.evaluate(()=>document.fonts.ready);
+    assert.match(await page.locator("h1").evaluate(el=>getComputedStyle(el).fontFamily),/Jost/);
+    assert.ok(await page.evaluate(()=>[...document.fonts].some(f=>f.family==="Jost"&&f.status==="loaded")));
+    assert.equal(await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href"),"/favicon.svg");
     await page.locator(".slides button").last().click();
     assert.match(await page.locator(".slides span").textContent(),/02/);
     await page.locator(".slides button").first().click();
@@ -85,6 +89,13 @@ try {
   const go=async id=>page.locator(id).click();
   const api=(route,body)=>page.evaluate(async ([r,b])=>(await fetch("/api/"+r,b?{method:"POST",body:JSON.stringify(b)}:{})).status,[route,body]);
   await firstLogin(page,url);
+  await page.evaluate(()=>document.fonts.ready);
+  assert.equal(await page.locator(".office-sidebar").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(16, 16, 16)");
+  assert.equal(await page.locator(".office-monogram").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(129, 84, 67)");
+  assert.match(await page.locator("#office").evaluate(el=>getComputedStyle(el).fontFamily),/Jost/);
+  assert.equal(await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href"),"/favicon.svg");
+  assert.equal((await page.request.get(url+"/favicon-32.png")).status(),200);
+  assert.equal((await page.request.get(url+"/apple-touch-icon.png")).status(),200);
   await Promise.all([page.waitForResponse(r=>r.url().endsWith("/api/site-conteudo")),go("#nav-customize")]);
   await page.locator("#cms-form").waitFor();
   await page.fill("#cms-form [name=cms_headline]","Arquitetura feita para você");
