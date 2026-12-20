@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id);
 let data, selected, recoveryEnabled = false;
 let view="overview", pending=[], busy=false;
 let crmContacts=null, crmId=null, crmEpoch=0;
+let checkingLeads=false;
 let inviting=false, mfa=false, sealed="", siteKey="", widget;
 function clearEnrollment(){
   sealed="";
@@ -130,9 +131,10 @@ function signedOut() {
   $("office").hidden=true;
   data=null;
   crmContacts=null;crmId=null;crmEpoch++;
+  $("lead-notifications").hidden=true;$("lead-count").textContent="—";
   clearOperations();
   for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
-  $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-history-panel").hidden=true;
+  $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value="";$("crm-history-panel").hidden=true;
   selected=null;
   view="overview";
   pending=[];
@@ -253,7 +255,7 @@ function discardPending(){return !busy&&(!pending.length||confirm("Descartar as 
 function showView(next,focus=false){
   if(!data||busy)return;
   if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance"].includes(next)&&data.actor.role==="editor"))next="overview";
-  if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value=""}}
+  if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value=""}}
   view=next;
   $("view-title").textContent=viewTitles[next];
   $("overview").hidden=next!=="overview";
@@ -334,6 +336,7 @@ async function refresh(id){
   $("identity").textContent=data.actor.name+" · "+roles[data.actor.role];
   $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
   $("crm-overview").hidden=editor;
+  $("lead-notifications").hidden=editor;setLeadCount(null);
   $("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
   if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
   if(!data)return;
@@ -552,7 +555,38 @@ async function loadCrm(){
   const result=await request("crm");
   if(data!==active)return;
   crmContacts=result.contacts;
+  setLeadCount(crmContacts.filter(c=>c.source==="site"&&c.stage==="novo").length);
 }
+function setLeadCount(count){
+  const badge=$("lead-count"),button=$("lead-notifications");
+  const label=Number.isSafeInteger(count)&&count>=0?format(count):"—";
+  if(badge.textContent!==label)badge.textContent=label;
+  button.classList.toggle("has-new",Number.isSafeInteger(count)&&count>0);
+  button.setAttribute("aria-label",label==="—"?"Orçamentos: contagem indisponível":"Orçamentos pendentes: "+label);
+}
+async function checkLeads(){
+  if(checkingLeads||busy||!data||data.actor.role==="editor"||document.hidden)return;
+  const active=data;checkingLeads=true;
+  try{
+    const result=await request("crm-pendencias");
+    if(data===active&&!busy)setLeadCount(result.newSite);
+  }catch{if(data===active)setLeadCount(null)}
+  finally{checkingLeads=false}
+}
+setInterval(checkLeads,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkLeads()});
+$("lead-notifications").onclick=run(async()=>{
+  if(busy||!data||data.actor.role==="editor"||!discardPending())return;
+  const active=data;
+  await loadCrm();
+  if(data!==active||busy)return;
+  renderCrmSummary();
+  showView("crm",true);
+  $("crm-search").value="";
+  $("crm-filter").value="novo";
+  $("crm-source-filter").value="site";
+  renderCrm();
+});
 function renderCrmSummary(){
   const target=$("crm-numbers");target.replaceChildren();
   if(!crmContacts){target.append(text("p","Dados comerciais indisponíveis. Recarregue a página."));return}
@@ -572,10 +606,11 @@ function renderCrm(){
   if(!crmContacts){list.append(text("p","Dados indisponíveis. Recarregue a página."));$("crm-list-count").textContent="";$("crm-save").disabled=true;return}
   $("crm-save").disabled=false;
   const filter=$("crm-filter").value,search=$("crm-search").value.trim().toLocaleLowerCase("pt-BR");
-  const contacts=crmContacts.filter(c=>(!filter||c.stage===filter)&&[c.name,c.city,c.state,c.email,c.phone,c.project].join(" ").toLocaleLowerCase("pt-BR").includes(search));
+  const source=$("crm-source-filter").value;
+  const contacts=crmContacts.filter(c=>(!source||c.source===source)&&(!filter||c.stage===filter)&&[c.name,c.city,c.state,c.email,c.phone,c.project].join(" ").toLocaleLowerCase("pt-BR").includes(search));
   for(const [key,label] of Object.entries(crmStages)){
     const button=text("button",label);button.type="button";button.setAttribute("aria-pressed",String(filter===key));
-    button.append(text("strong",format(crmContacts.filter(c=>c.stage===key).length)));
+    button.append(text("strong",format(crmContacts.filter(c=>(!source||c.source===source)&&c.stage===key).length)));
     button.onclick=()=>{if(!busy){$("crm-filter").value=filter===key?"":key;renderCrm()}};
     funnel.append(button);
   }
@@ -588,7 +623,7 @@ function renderCrm(){
     button.onclick=()=>{if(!busy){crmSelect(c.id);renderCrm();$("crm-form-title").scrollIntoView({block:"nearest"})}};
     list.append(button);
   }
-  if(!contacts.length)list.append(text("p",search||filter?"Nenhum contato encontrado.":"Nenhum contato cadastrado."));
+  if(!contacts.length)list.append(text("p",search||filter||source?"Nenhum contato encontrado.":"Nenhum contato cadastrado."));
 }
 async function crmHistory(id){
   const seq=++crmEpoch,history=$("crm-history");history.replaceChildren(text("li","Carregando histórico…"));
@@ -623,6 +658,7 @@ function crmSelect(id){
 }
 $("crm-search").oninput=renderCrm;
 $("crm-filter").onchange=renderCrm;
+$("crm-source-filter").onchange=renderCrm;
 $("open-crm").onclick=()=>{if(discardPending())showView("crm",true)};
 $("crm-new").onclick=()=>{if(!busy){crmSelect();renderCrm();$("crm-form").elements.name.focus()}};
 $("crm-form").onsubmit=run(async()=>{
@@ -639,7 +675,7 @@ $("crm-form").onsubmit=run(async()=>{
     $("crm-save").textContent="Salvar alterações";
     await loadCrm();
     if(!data)return;
-    $("crm-filter").value="";$("crm-search").value="";
+    $("crm-filter").value="";$("crm-source-filter").value="";$("crm-search").value="";
     crmSelect(result.id);renderCrm();renderCrmSummary();
     $("notice").textContent="Contato salvo.";
   }finally{busy=false}
