@@ -26,10 +26,13 @@ test("administra um projeto e protege o conteúdo privado", async ({ page, playw
       const setting = page.getByLabel("Permitir indexação em buscadores");
       const initial = await setting.isChecked();
       for (const value of [!initial, initial]) {
+        // Clear the previous success message before starting a new submission.
+        await page.goto("/admin/configuracoes");
+        await expect(page.getByRole("status")).toHaveCount(0);
         await setting.setChecked(value);
         await page.getByRole("button", {name:"Salvar neste computador"}).click();
         await expect(page.getByRole("status")).toHaveText("Configurações salvas localmente.");
-        await page.reload();
+        await page.goto("/admin/configuracoes");
         await expect(setting).toBeChecked({checked:value});
       }
       await page.goto("/admin");
