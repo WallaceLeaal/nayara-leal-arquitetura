@@ -147,6 +147,7 @@ function signedOut() {
   $("identity").textContent="";
   $("invite").reset();
   $("entry").reset();
+  $("presentation-form").reset();$("presentation").hidden=true;$("presentation-preview").replaceChildren();$("presentation-preview").hidden=true;
   $("upload").reset();
   for(const id of ["numbers","daily","items","pictures","members","events"]) $(id).replaceChildren();
 }
@@ -325,7 +326,51 @@ function edit(id){
       card.append(b);
     }
   }
+  renderPresentation(id);
 }
+function renderPresentation(id){
+  const panel=$("presentation"), form=$("presentation-form"), preview=$("presentation-preview");
+  preview.replaceChildren();preview.hidden=true;
+  const allowed=selected?.kind==="projeto" && ["owner","architect"].includes(data.actor.role);
+  panel.hidden=!allowed;
+  if(!allowed)return;
+  const photos=data.photos.filter(f=>f.entry===id);
+  const settings=(data.presentation||[]).find(p=>p.entry===id);
+  const cover=form.elements.cover, order=form.elements.home_order;
+  cover.replaceChildren(new Option("Primeira foto do projeto","0"));
+  for(const f of photos)cover.add(new Option(f.alt,String(f.id)));
+  cover.value=String(settings?.cover||0);
+  if(!cover.value)cover.value="0";
+  form.elements.featured.value=String(settings?.featured??1);
+  for(const option of order.options){
+    const n=Number(option.value);
+    if(!n)continue;
+    const used=(data.presentation||[]).find(p=>p.home_order===n&&p.entry!==id);
+    option.disabled=!!used||!photos.length;
+    option.textContent=used?n+" — ocupado por "+(data.entries.find(e=>e.id===used.entry)?.title||"outro projeto"):String(n);
+  }
+  order.value=String(settings?.home_order||0);
+  $("presentation-status").textContent=selected.published?"As alterações da apresentação serão visíveis no site após salvar.":"As escolhas só ficarão visíveis depois que o projeto for publicado.";
+  const updatePreview=()=>{
+    preview.replaceChildren();
+    const f=photos.find(p=>p.id===Number(cover.value))||photos[0];
+    preview.hidden=!f;
+    if(f){
+      const img=new Image();img.src="/api/foto/"+f.id+"?mini=1";img.alt="Prévia: "+f.alt;
+      const card=document.createElement("div");card.className="photo-card";card.append(img);preview.append(card);
+    }
+  };
+  cover.onchange=updatePreview;updatePreview();
+}
+$("presentation-form").onsubmit=run(async()=>{
+  if(busy||!selected||pending.length){$("notice").textContent="Envie ou remova as fotos pendentes antes de salvar a apresentação.";return}
+  const form=$("presentation-form"),id=selected.id;
+  busy=true;
+  try{
+    await request("apresentacao",{id,cover:Number(form.elements.cover.value),featured:form.elements.featured.value==="1",home_order:Number(form.elements.home_order.value)});
+    busy=false;await refresh(id);$("notice").textContent="Apresentação salva.";
+  }finally{busy=false}
+});
 async function refresh(id){
   data=await request("painel");
   $("access").hidden=true;
