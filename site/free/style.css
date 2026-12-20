@@ -308,3 +308,9 @@ body:not(.studio) #quote-form button:disabled{opacity:.65;cursor:wait}
 #office #lead-count{display:grid;place-items:center;min-width:1.65rem;height:1.65rem;border-radius:999px;padding:0 .4rem;background:#e7eae4;color:var(--office-ink);font-size:.85rem;font-variant-numeric:tabular-nums}
 #office #lead-notifications.has-new #lead-count{background:#815443;color:#fff}
 @media(max-width:640px){.office-top-actions{width:100%;justify-content:space-between;gap:.65rem}}
+
+/* Personalização institucional */
+.site-logo{display:block;width:auto;height:auto;max-width:170px;max-height:56px;object-fit:contain}
+#customize .cms-media-form{min-width:0;border:1px solid #ded7d0;border-radius:8px;padding:16px;align-content:start}
+#customize .photo-card{max-width:100%;margin:0 0 12px}
+#customize .photo-card img{display:block;width:100%;height:150px;object-fit:contain;background:#f5f1ec}
