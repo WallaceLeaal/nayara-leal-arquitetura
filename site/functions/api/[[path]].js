@@ -176,6 +176,23 @@ export async function onRequest({request,env,waitUntil}) {
     if(post && ["aceitar-convite","convidar","desativar"].includes(route))
       return await teamAction({mfa,route,request,actor,sql,env,now,derive,hash,json,fail,cookie});
     if(!actor) return fail("Entre para acessar o painel.",401);
+    if(!post && route==="notificacoes"){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
+      const today=new Date((now-10800)*1000).toISOString().slice(0,10);
+      const until=new Date((now-10800+7*86400)*1000).toISOString().slice(0,10);
+      const rows=await list(`WITH pending AS (
+        SELECT 'lead' AS kind,id,name AS title,'' AS due,'' AS target,0 AS priority FROM crm_contacts WHERE source='site' AND stage='novo'
+        UNION ALL
+        SELECT 'return',id,name,next_contact,'',1 FROM crm_contacts WHERE stage NOT IN ('fechado','perdido') AND next_contact<>'' AND next_contact<=? AND NOT(source='site' AND stage='novo')
+        UNION ALL
+        SELECT 'work',id,title,due_date,'',2 FROM work_projects WHERE status NOT IN ('concluida','arquivada') AND due_date<>'' AND due_date<=?
+        UNION ALL
+        SELECT 'task',t.id,t.title,t.due_date,t.work,2 FROM work_tasks t JOIN work_projects w ON w.id=t.work WHERE t.done=0 AND w.status NOT IN ('concluida','arquivada') AND t.due_date<>'' AND t.due_date<=?
+        UNION ALL
+        SELECT CASE WHEN kind='receita' THEN 'receive' ELSE 'pay' END,id,description,due_date,'',3 FROM finance_entries WHERE paid_date='' AND due_date<=?
+      ) SELECT kind,id,title,due,target,COUNT(*) OVER() AS total FROM pending ORDER BY CASE WHEN due<>'' AND due<? THEN 0 WHEN kind='lead' THEN 1 ELSE 2 END,due,priority,id LIMIT 50`,until,until,until,until,today);
+      return json({total:rows[0]?.total||0,items:rows.map(({total,...item})=>item)});
+    }
     if(route==="obras"||route.startsWith("obras-")||route==="financeiro"||route.startsWith("financeiro-"))return await operationsAction({route,post,request,actor,sql,list,db,now,json,fail});
     if(route==="crm"||route.startsWith("crm-"))return await crmAction({route,post,request,url,actor,sql,list,db,now,json,fail});
     if(!post && route==="painel") return json({
