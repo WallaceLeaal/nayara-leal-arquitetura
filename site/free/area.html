@@ -29,6 +29,7 @@
     <p class="nav-caption">ESCRITÓRIO</p>
     <button type="button" data-view="overview" id="nav-overview"><span aria-hidden="true">▦</span> Visão geral</button>
     <button type="button" data-view="crm" id="nav-crm"><span aria-hidden="true">◎</span> CRM e clientes</button>
+    <button type="button" data-view="proposals" id="nav-proposals"><span aria-hidden="true">▤</span> Propostas comerciais</button>
     <button type="button" data-view="agenda" id="nav-agenda"><span aria-hidden="true">▦</span> Agenda</button>
     <button type="button" data-view="works" id="nav-works"><span aria-hidden="true">▣</span> Obras e cronogramas</button>
     <button type="button" data-view="finance" id="nav-finance"><span aria-hidden="true">＄</span> Financeiro</button>
@@ -97,6 +98,14 @@
 <form id="crm-note-form"><label>Nova anotação<textarea name="note" maxlength="1000" required rows="3" placeholder="Resumo do atendimento"></textarea></label><button type="submit">Registrar atendimento</button></form>
 <ol id="crm-history"></ol></section>
 </div></div></section>
+<section id="proposals" hidden><div class="panel-heading"><div><h2>Propostas comerciais</h2><p>Crie e acompanhe propostas de serviços e exporte a versão para o cliente.</p></div><button id="proposal-new" type="button">+ Nova proposta</button></div>
+<div class="office-work"><div class="office-panel"><label>Buscar proposta<input id="proposal-search" type="search" placeholder="Cliente ou projeto"></label><div id="proposal-list" class="management-list"></div></div>
+<div class="office-panel"><h3 id="proposal-form-title">Nova proposta</h3><form id="proposal-form">
+<div class="crm-fields"><label>Cliente do CRM (opcional)<select name="prop_client"><option value="">Sem vínculo</option></select></label><label>Nome do cliente<input name="prop_client_name" maxlength="110" required></label><label>Projeto / título<input name="prop_title" maxlength="110" required></label><label>Situação<select name="prop_status"><option value="rascunho">Rascunho</option><option value="enviada">Enviada</option><option value="aceita">Aceita</option><option value="recusada">Recusada</option></select></label></div>
+<h3>Serviços e honorários</h3><div id="proposal-services"></div><button id="proposal-add-service" class="office-link" type="button">+ Adicionar serviço</button><p class="proposal-total">Valor total <strong id="proposal-total">R$ 0,00</strong></p>
+<label>Condições de pagamento<textarea name="prop_conditions" maxlength="700" rows="4" required></textarea></label><div class="crm-fields"><label>Prazo de entrega<input name="prop_delivery" maxlength="180" placeholder="Ex.: 30 dias após o início" required></label><label>Validade da proposta<input name="prop_valid_until" type="date" min="1900-01-01" max="2100-12-31" required></label></div>
+<p class="office-muted">O status é informativo e não gera lançamento financeiro nem contrato automaticamente.</p><div class="office-actions"><button id="proposal-save" type="submit">Salvar proposta</button><button id="proposal-preview" type="button" class="office-link" disabled>Visualizar proposta</button><button id="proposal-delete" type="button" class="office-danger" hidden>Excluir proposta</button></div></form></div></div>
+<section id="proposal-preview-panel" class="office-panel" hidden><div class="panel-heading"><h2>Prévia do documento</h2><div class="office-actions"><button id="proposal-print-btn" type="button">Imprimir / Salvar PDF</button><button id="proposal-close-preview" type="button" class="office-link">Fechar</button></div></div><article id="proposal-document"></article></section></section>
 <section id="agenda" hidden>
 <div class="panel-heading"><div><h2>Agenda do escritório</h2><p>Compromissos, retornos, prazos de obras e vencimentos.</p></div><button id="agenda-today" type="button">Hoje</button></div>
 <div class="agenda-layout"><div class="office-panel"><div class="agenda-toolbar"><label>Mês<input id="agenda-month" type="month" min="1900-01" max="2100-12"></label><p id="agenda-month-summary" role="status"></p></div><div class="agenda-weekdays" aria-hidden="true"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div><div id="agenda-grid" class="agenda-grid" aria-label="Dias do mês"></div></div>
