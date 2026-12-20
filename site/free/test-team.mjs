@@ -48,7 +48,8 @@ export async function firstLogin(page,url) {
     await page.click("#exit");
     await page.locator("#login").waitFor();
     await login("draft@example.org",await activate());
-    for(const id of ["team","publish","audience","nav-crm","crm-overview"]) assert.ok(await page.locator("#"+id).isHidden());
+    for(const id of ["team","publish","audience","nav-crm","crm-overview","nav-customize"]) assert.ok(await page.locator("#"+id).isHidden());
+    assert.equal((await page.request.post(url+"/api/site-conteudo",{headers:{Origin:url},data:{headline:"editor"}})).status(),403);
     await page.click("#exit");
     await page.locator("#login").waitFor();
     await login(env.OFFICE_OWNER_EMAIL,password);
