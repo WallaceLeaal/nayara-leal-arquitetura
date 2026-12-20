@@ -19,7 +19,11 @@ const ddl = [
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
   "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)",
   "CREATE TABLE IF NOT EXISTS photo_previews(photo INTEGER PRIMARY KEY, data BLOB NOT NULL)",
-  "CREATE TRIGGER IF NOT EXISTS delete_photo_preview AFTER DELETE ON photos BEGIN DELETE FROM photo_previews WHERE photo=OLD.id; END"
+  "CREATE TRIGGER IF NOT EXISTS delete_photo_preview AFTER DELETE ON photos BEGIN DELETE FROM photo_previews WHERE photo=OLD.id; END",
+  "CREATE TABLE IF NOT EXISTS project_presentation(entry INTEGER PRIMARY KEY, cover INTEGER, featured INTEGER NOT NULL DEFAULT 1 CHECK(featured IN (0,1)), home_order INTEGER NOT NULL DEFAULT 0 CHECK(home_order BETWEEN 0 AND 5))",
+  "CREATE UNIQUE INDEX IF NOT EXISTS project_home_order ON project_presentation(home_order) WHERE home_order>0",
+  "CREATE TRIGGER IF NOT EXISTS presentation_delete_entry AFTER DELETE ON entries BEGIN DELETE FROM project_presentation WHERE entry=OLD.id; END",
+  "CREATE TRIGGER IF NOT EXISTS presentation_delete_photo AFTER DELETE ON photos BEGIN UPDATE project_presentation SET cover=NULL WHERE cover=OLD.id; UPDATE project_presentation SET home_order=0 WHERE entry=OLD.entry AND NOT EXISTS(SELECT 1 FROM photos WHERE entry=OLD.entry); END"
 ];
 const initialized = new WeakSet();
 const headers = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -69,16 +73,17 @@ export async function onRequest({request,env,waitUntil}) {
       return json(true);
     }
     if(!post && route==="acervo") {
-      const entries=await list("SELECT * FROM entries WHERE published=1 ORDER BY id DESC");
-      const photos=await list("SELECT p.id,p.entry,p.alt FROM photos p JOIN entries e ON e.id=p.entry WHERE e.published=1 ORDER BY p.id");
-      return json({entries,photos});
+      const entries=await list("SELECT e.*,COALESCE(v.featured,1) AS featured FROM entries e LEFT JOIN project_presentation v ON v.entry=e.id WHERE e.published=1 ORDER BY e.id DESC");
+      const photos=await list("SELECT p.id,p.entry,p.alt FROM photos p JOIN entries e ON e.id=p.entry LEFT JOIN project_presentation v ON v.entry=e.id WHERE e.published=1 ORDER BY CASE WHEN p.id=v.cover THEN 0 ELSE 1 END,p.id");
+      const hero=await list("SELECT e.id AS entry,e.title,p.id AS photo,p.alt,v.home_order FROM project_presentation v JOIN entries e ON e.id=v.entry JOIN photos p ON p.id=COALESCE(v.cover,(SELECT MIN(id) FROM photos WHERE entry=e.id)) AND p.entry=e.id WHERE e.published=1 AND e.kind='projeto' AND v.home_order>0 ORDER BY v.home_order LIMIT 5");
+      return json({entries,photos,hero});
     }
     if(!post && /^projeto\/[1-9]\d*$/.test(route)) {
       const id=Number(route.slice(8));
       if(!Number.isSafeInteger(id))return fail("Projeto indisponível.",404);
       const project=await sql("SELECT id,title,detail,category,link FROM entries WHERE id=? AND kind='projeto' AND published=1",id).first();
       if(!project)return fail("Projeto indisponível.",404);
-      return json({project,photos:await list("SELECT id,alt FROM photos WHERE entry=? ORDER BY id",id)});
+      return json({project,photos:await list("SELECT p.id,p.alt FROM photos p LEFT JOIN project_presentation v ON v.entry=p.entry WHERE p.entry=? ORDER BY CASE WHEN p.id=v.cover THEN 0 ELSE 1 END,p.id",id)});
     }
     const secret=env.ACTIVATION_CODE;
     const ready=configured && typeof secret==="string" && secret.length>=24;
@@ -171,6 +176,7 @@ export async function onRequest({request,env,waitUntil}) {
       events:actor.role==="owner" ? await list("SELECT at,actor,action,target FROM access_events ORDER BY id DESC LIMIT 20") : [],
       entries:await list(editor ? "SELECT * FROM entries WHERE kind='projeto' AND published=0 ORDER BY id DESC" : "SELECT * FROM entries ORDER BY id DESC"),
       photos:await list(editor ? "SELECT p.id,p.entry,p.alt FROM photos p JOIN entries e ON e.id=p.entry WHERE e.kind='projeto' AND e.published=0 ORDER BY p.id" : "SELECT id,entry,alt FROM photos ORDER BY id"),
+      presentation:editor ? [] : await list("SELECT entry,cover,featured,home_order FROM project_presentation ORDER BY home_order,entry"),
       stats:editor ? [] : await list("SELECT * FROM counts WHERE day>=date('now','-3 hours','-29 days') ORDER BY day DESC")
     });
     if(!post) return fail("Não encontrado",404);
@@ -216,6 +222,17 @@ export async function onRequest({request,env,waitUntil}) {
         return json(row);
       }
       await audit("Edição de "+input.kind,id).run();
+    } else if(route==="apresentacao") {
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
+      const {cover,featured,home_order:order}=input;
+      if(!Number.isSafeInteger(input.id)||input.id<=0||!Number.isSafeInteger(cover)||cover<0||typeof featured!=="boolean"||!Number.isInteger(order)||order<0||order>5)return fail("Confira a capa e a posição do destaque.");
+      if(!await sql("SELECT id FROM entries WHERE id=? AND kind='projeto'",id).first())return fail("Projeto não encontrado.",404);
+      if(cover&&!await sql("SELECT id FROM photos WHERE entry=? AND id=?",id,cover).first())return fail("Escolha uma foto deste projeto.");
+      if(order&&!await sql("SELECT id FROM photos WHERE entry=? LIMIT 1",id).first())return fail("Adicione uma foto antes de destacar.");
+      if(order&&await sql("SELECT entry FROM project_presentation WHERE home_order=? AND entry<>?",order,id).first())return fail("Posição utilizada por outro projeto. Escolha uma posição livre.",409);
+      const updated=await sql("INSERT INTO project_presentation(entry,cover,featured,home_order) SELECT e.id,?,?,? FROM entries e WHERE e.id=? AND e.kind='projeto' AND (?=0 OR EXISTS(SELECT 1 FROM photos WHERE id=? AND entry=e.id)) AND (?=0 OR EXISTS(SELECT 1 FROM photos WHERE entry=e.id)) ON CONFLICT(entry) DO UPDATE SET cover=excluded.cover,featured=excluded.featured,home_order=excluded.home_order",cover||null,featured?1:0,order,id,cover,cover,order).run();
+      if(!updated.meta.changes)return fail("Projeto ou foto indisponível.");
+      await audit("Apresentação do projeto",id).run();
     } else if(route==="visibilidade") {
       const change=await sql("UPDATE entries SET published=? WHERE id=? AND (?=0 OR kind='parceiro' OR EXISTS(SELECT 1 FROM photos WHERE entry=?))",input.publicar?1:0,id,input.publicar?1:0,id).run();
       if(change.meta.changes) await audit(input.publicar?"Publicação":"Retorno a rascunho",id).run();
