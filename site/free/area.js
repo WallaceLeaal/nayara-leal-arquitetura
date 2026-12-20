@@ -138,7 +138,7 @@ function signedOut() {
   for(const form of document.querySelectorAll(".cms-media-form")){form.reset();form.querySelector("[data-preview]").replaceChildren();form.querySelector("[data-preview]").hidden=true;}
   crmContacts=null;crmId=null;crmEpoch++;
   $("lead-notifications").hidden=true;bellEpoch++;bellState=null;closeBell();renderBell();
-  clearOperations();
+  clearOperations();clearManagement();
   reportEpoch++;reportData=null;$("report-document").hidden=true;$("reports").hidden=true;for(const k of ["report-finance-kpis","report-operation-kpis","report-details"])$(k).replaceChildren();document.body.classList.remove("print-report");
   proposalEpoch++;proposalItems=[];proposalId=null;proposalLoaded=false;proposalDirty=false;$("proposal-form").reset();$("proposal-list").replaceChildren();$("proposal-services").replaceChildren();$("proposal-document").replaceChildren();$("proposal-preview-panel").hidden=true;$("proposals").hidden=true;document.body.classList.remove("print-proposal");
   agendaEpoch++;agendaItems=[];agendaDay="";agendaId=null;agendaLoaded=false;$("agenda-form").reset();$("agenda-list").replaceChildren();$("agenda-grid").replaceChildren();$("agenda").hidden=true;
@@ -260,11 +260,11 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",crm:"CRM e clientes",proposals:"Propostas comerciais",agenda:"Agenda",works:"Obras e cronogramas",finance:"Financeiro",reports:"Relatórios",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",proposals:"Propostas comerciais",agenda:"Agenda",works:"Obras e cronogramas",finance:"Fluxo de caixa",receivables:"Contas a receber",payables:"Contas a pagar",taxes:"Impostos",planning:"Planejamento",pricing:"Precificação",contracts:"Contratos",settings:"Configurações",reports:"Relatórios",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
 function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))&&(!cmsDirty||confirm("Descartar as alterações de texto não salvas?"))&&(!proposalDirty||confirm("Descartar as alterações da proposta não salvas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda","proposals","reports"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda","proposals","reports","receivables","payables","taxes","planning","pricing","contracts","settings"].includes(next)&&data.actor.role==="editor"))next="overview";
   if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value=""}}
   if(view!==next){cmsEpoch++;cmsDirty=false;agendaEpoch++;proposalEpoch++;reportEpoch++;proposalDirty=false;$("proposal-preview-panel").hidden=true;}
   view=next;
@@ -281,9 +281,10 @@ function showView(next,focus=false){
   $("overview").hidden=next!=="overview";
   $("crm").hidden=next!=="crm";
   if(next==="crm")renderCrm();
-  $("works").hidden=next!=="works";$("finance").hidden=next!=="finance";
+  $("works").hidden=next!=="works";$("finance").hidden=!financeViews.includes(next);
+  showManagement(next);
   if(next==="works"){selectWork(workId);renderWorks()}
-  if(next==="finance"){selectFinance(financeId);renderFinance()}
+  if(financeViews.includes(next)){selectFinance();renderFinance()}
   $("audience").hidden=data.actor.role==="editor"||!["overview","audience"].includes(next);
   $("content").hidden=!["projects","partners"].includes(next);
   $("team").hidden=next!=="team";if(next==="team")$("team").open=true;
@@ -292,6 +293,7 @@ function showView(next,focus=false){
   }
   if(!($("content").hidden)){edit();renderItems();}
   if(!$("audience").hidden)metrics();
+  const activeNav=document.querySelector("[data-view][aria-current=page]");if(activeNav?.closest("details"))activeNav.closest("details").open=true;
   if(focus)$("view-title").focus();
 }
 for(const button of document.querySelectorAll("[data-view]"))button.onclick=()=>{if(discardPending()){pending=[];showView(button.dataset.view,true)}};
@@ -455,6 +457,8 @@ async function refresh(id){
   summarizeOperations();
   renderCrmSummary();
   $("nav-team").hidden=data.actor.role!=="owner";$("nav-admin").hidden=data.actor.role!=="owner";
+  for(const id of ["pricing","contracts","receivables","payables","taxes","planning","settings"])$("nav-"+id).hidden=editor;
+  for(const id of ["commercial","operations","finance","settings"])$("group-"+id).hidden=editor;
   renderTeam();
   renderOverview();
   showView(view);
@@ -788,6 +792,7 @@ async function loadProposals(id){
   if(epoch!==proposalEpoch||data!==active||view!=="proposals")return;
   proposalItems=result.proposals;proposalLoaded=true;
   selectProposal(id);renderProposalList();
+  if(quoteForProposal!==null&&!id){const field=$("proposal-services").querySelector("[data-amount]");field.value=(quoteForProposal/100).toFixed(2);$("proposal-services").querySelector("[data-description]").value="Honorários de arquitetura";quoteForProposal=null;proposalChanged();proposalTotal();}
 }
 function renderProposalList(){
   const target=$("proposal-list");target.replaceChildren();
@@ -807,7 +812,7 @@ function proposalTotal(){
   $("proposal-total").textContent=crmMoney(sum);
 }
 function proposalChanged(){
-  proposalDirty=true;$("proposal-preview").disabled=true;$("proposal-preview-panel").hidden=true;
+  proposalDirty=true;$("proposal-convert-panel").hidden=true;$("proposal-preview").disabled=true;$("proposal-preview-panel").hidden=true;
 }
 function addProposalService(service={}){
   const target=$("proposal-services");if(target.children.length>=20)return;
@@ -826,7 +831,8 @@ function selectProposal(id){
   f.prop_valid_until.value=p?.valid_until||new Date(Date.now()-10800000+15*86400000).toISOString().slice(0,10);
   for(const service of p?.services||[{}])addProposalService(service);
   $("proposal-form-title").textContent=p?"Editar proposta":"Nova proposta";
-  $("proposal-save").disabled=!proposalLoaded;$("proposal-preview").disabled=!p;$("proposal-delete").hidden=!p;
+  for(const field of $("proposal-form").querySelectorAll("input,select,textarea,button"))field.disabled=!!p?.converted;
+  $("proposal-save").disabled=!proposalLoaded||!!p?.converted;$("proposal-preview").disabled=!p;$("proposal-delete").hidden=!p||!!p?.converted;$("proposal-convert-panel").hidden=!p||p.status!=="aceita"||!!p.converted;$("proposal-convert").reset();$("proposal-convert").elements.first_due.value=crmDay();
 }
 $("proposal-form").oninput=()=>{proposalChanged();proposalTotal()};
 $("proposal-form").elements.prop_client.onchange=()=>{
@@ -1179,16 +1185,20 @@ function selectFinance(id){
   const item=ops?.entries.find(e=>e.id===id),form=$("finance-form");financeId=item?.id||null;
   form.reset();optionList(form.elements.work,(ops?.works||[]).map(w=>[w.id,w.title]),"Sem vínculo",item?.work||"");
   if(item){for(const key of ["kind","description","category","due_date","paid_date"])form.elements[key].value=item[key];form.elements.amount.value=(item.amount_cents/100).toFixed(2)}
+  const kind=form.elements.kind;kind.disabled=false;
+  if(["receivables","payables","taxes"].includes(view)){kind.value=view==="receivables"?"receita":"despesa";kind.disabled=true;}
+  if(view==="taxes"){form.elements.category.value="Impostos";form.elements.category.readOnly=true}else form.elements.category.readOnly=false;
   $("finance-form-title").textContent=item?"Editar lançamento":"Novo lançamento";$("finance-delete").hidden=!item;
 }
 function renderFinance(){
   const list=$("finance-list"),month=$("finance-month").value||crmDay().slice(0,7),filter=$("finance-filter").value,today=crmDay();list.replaceChildren();$("finance-save").disabled=!ops;
   if(!ops){list.append(text("p","Não foi possível carregar lançamentos."));return}
-  const due=ops.entries.filter(e=>e.due_date.startsWith(month)),paid=ops.entries.filter(e=>e.paid_date.startsWith(month));
+  const rows=ops.entries.filter(financeMatch);
+  const due=rows.filter(e=>e.due_date.startsWith(month)),paid=rows.filter(e=>e.paid_date.startsWith(month));
   const total=(rows,kind)=>rows.filter(e=>e.kind===kind).reduce((sum,e)=>sum+e.amount_cents,0);
   const open=due.filter(e=>!e.paid_date);
   operationKpis("finance-kpis",[["Recebido",crmMoney(total(paid,"receita"))],["Pago",crmMoney(total(paid,"despesa"))],["Saldo realizado",crmMoney(total(paid,"receita")-total(paid,"despesa"))],["A receber",crmMoney(total(open,"receita"))],["A pagar",crmMoney(total(open,"despesa"))]]);
-  for(const e of ops.entries.filter(e=>e.due_date.startsWith(month)||e.paid_date.startsWith(month))){
+  for(const e of rows.filter(e=>e.due_date.startsWith(month)||e.paid_date.startsWith(month))){
     const state=e.paid_date?"paid":e.due_date<today?"late":"open";
     if(filter&&state!==filter)continue;
     const button=text("button",e.description+" · "+crmMoney(e.amount_cents));button.type="button";button.setAttribute("aria-pressed",String(e.id===financeId));
@@ -1204,8 +1214,142 @@ $("task-form").onsubmit=run(async()=>{if(busy||!workId||!data)return;busy=true;t
 $("finance-month").value=crmDay().slice(0,7);
 $("finance-month").onchange=renderFinance;$("finance-filter").onchange=renderFinance;
 $("finance-new").onclick=()=>{if(!busy){selectFinance();renderFinance();$("finance-form").elements.description.focus()}};
-$("finance-form").onsubmit=run(async()=>{if(busy||!ops||!data)return;busy=true;try{const fields=Object.fromEntries(new FormData($("finance-form")));fields.amount_cents=Math.round(Number(fields.amount)*100);delete fields.amount;if(financeId)fields.id=financeId;const result=await request("financeiro-salvar",fields);await loadOperations();if(data){$("finance-month").value=fields.due_date.slice(0,7);selectFinance(result.id);renderFinance();summarizeOperations();$("notice").textContent="Lançamento salvo."}}finally{busy=false}});
+$("finance-form").onsubmit=run(async()=>{if(busy||!ops||!data)return;busy=true;try{const fields=Object.fromEntries(new FormData($("finance-form")));fields.kind=$("finance-form").elements.kind.value;fields.amount_cents=Math.round(Number(fields.amount)*100);delete fields.amount;if(financeId)fields.id=financeId;const result=await request("financeiro-salvar",fields);await loadOperations();if(data){$("finance-month").value=fields.due_date.slice(0,7);selectFinance(result.id);renderFinance();summarizeOperations();$("notice").textContent="Lançamento salvo."}}finally{busy=false}});
 $("finance-delete").onclick=run(async()=>{if(busy||!financeId||!data||!confirm("Excluir permanentemente este lançamento?"))return;busy=true;try{await request("financeiro-excluir",{id:financeId});await loadOperations();if(data){selectFinance();renderFinance();summarizeOperations();$("notice").textContent="Lançamento excluído."}}finally{busy=false}});
 
 $("open-works").onclick=()=>{if(discardPending())showView("works",true)};
 $("open-finance").onclick=()=>{if(discardPending())showView("finance",true)};
+
+// Private management tools; uses the same session and finance ledger as the office.
+const financeViews=["finance","receivables","payables","taxes"];
+const managementViews=["settings","planning","contracts","pricing"];
+let management=null,managementEpoch=0,quoteForProposal=null,quotedPrice=null;
+const asCents=value=>Math.round(Number(value)*100);
+const decimal=value=>value==null?"":(value/100).toFixed(2);
+function financeMatch(e){
+  if(view==="receivables")return e.kind==="receita";
+  if(view==="payables")return e.kind==="despesa";
+  if(view==="taxes")return e.kind==="despesa"&&e.category.trim().toLocaleLowerCase("pt-BR")==="impostos";
+  return true;
+}
+function clearManagement(){
+  managementEpoch++;management=null;quoteForProposal=null;quotedPrice=null;
+  for(const name of managementViews)$(name).hidden=true;
+  for(const id of ["management-settings","planning-form","pricing-form","proposal-convert"])$(id).reset();
+  for(const id of ["planning-table","planning-balance","pricing-result","contract-list"])$(id).replaceChildren();
+  $("proposal-convert-panel").hidden=true;$("pricing-proposal").disabled=true;
+}
+function showManagement(next){
+  managementEpoch++;
+  for(const name of managementViews)$(name).hidden=name!==next;
+  if(financeViews.includes(next)){
+    $("finance-heading").textContent=viewTitles[next];
+    $("finance-description").textContent=next==="taxes"?"Registre obrigações tributárias confirmadas e seus pagamentos. A categoria Impostos é compartilhada com o caixa e o sino; nenhuma apuração é automática.":"Receitas e despesas registradas manualmente. Não movimenta contas bancárias.";
+  }
+  if(managementViews.includes(next))loadManagement().catch(e=>{$("notice").textContent=e.message});
+}
+async function loadManagement(){
+  const epoch=++managementEpoch,session=data;
+  if(!session||session.actor.role==="editor")return;
+  management=null;for(const id of ["management-settings","planning-form"])$(id).querySelector("button").disabled=true;
+  const result=await request("gestao");
+  if(epoch!==managementEpoch||data!==session)return;
+  management=result;renderManagement();
+}
+function renderManagement(){
+  if(!management)return;
+  const c=management.settings,f=$("management-settings").elements;
+  for(const name of ["office_name","tax_regime","tax_note","opening_date"])f[name].value=c[name];
+  for(const [field,value] of [["opening",c.opening_cents],["hour",c.hour_cents],["margin",c.margin_bps],["tax",c.tax_bps]])f[field].value=decimal(value);
+  const p=$("pricing-form").elements;
+  if(view==="pricing"){
+    p.rate.value=decimal(c.hour_cents);p.margin.value=decimal(c.margin_bps);p.tax.value=decimal(c.tax_bps);
+    $("pricing-result").replaceChildren();$("pricing-proposal").disabled=true;quotedPrice=null;
+  }
+  $("management-settings").querySelector("button").disabled=false;$("planning-form").querySelector("button").disabled=false;
+  if(!$("planning-form").elements.month.value)$("planning-form").elements.month.value=crmDay().slice(0,7);
+  fillPlan();renderPlanning();
+  const list=$("contract-list");list.replaceChildren();
+  for(const item of management.contracts){
+    const node=text("div",item.title);node.className="office-panel";
+    node.append(text("p",item.client_name+" · "+crmMoney(item.total_cents)+" · "+item.installments+" parcela(s)"),text("small","Primeiro vencimento: "+dateLabel(item.first_due)));
+    list.append(node);
+  }
+  if(!list.children.length)list.append(text("p","Nenhum contrato gerado."));
+}
+$("management-settings").onsubmit=run(async()=>{
+  if(!management||busy)return;busy=true;
+  const f=$("management-settings").elements,optional=name=>f[name].value===""?null:asCents(f[name].value);
+  try{await request("gestao-configurar",{office_name:f.office_name.value,tax_regime:f.tax_regime.value,tax_note:f.tax_note.value,opening_date:f.opening_date.value,opening_cents:asCents(f.opening.value),hour_cents:optional("hour"),margin_bps:optional("margin"),tax_bps:optional("tax")});await loadManagement();$("notice").textContent="Configurações salvas."}finally{busy=false}
+});
+function fillPlan(){
+  if(!management)return;
+  const f=$("planning-form").elements,p=management.budget.find(b=>b.month===f.month.value);
+  for(const [k,v] of [["income",p?.income_cents],["expense",p?.expense_cents],["reserve",p?.reserve_cents]])f[k].value=decimal(v??0);
+  $("planning-delete").hidden=!p;
+}
+$("planning-form").elements.month.onchange=fillPlan;
+$("planning-form").onsubmit=run(async()=>{
+  if(!management||busy)return;busy=true;
+  const f=$("planning-form").elements;
+  try{await request("gestao-planejar",{month:f.month.value,income_cents:asCents(f.income.value),expense_cents:asCents(f.expense.value),reserve_cents:asCents(f.reserve.value)});await loadManagement();$("notice").textContent="Planejamento salvo."}finally{busy=false}
+});
+$("planning-delete").onclick=run(async()=>{
+  if(!management||busy||!confirm("Excluir somente o planejamento deste mês?"))return;busy=true;
+  try{await request("gestao-excluir-plano",{month:$("planning-form").elements.month.value});await loadManagement();$("notice").textContent="Planejamento excluído."}finally{busy=false}
+});
+function renderPlanning(){
+  if(!management)return;
+  const target=$("planning-table");target.replaceChildren();
+  if(!ops){$("planning-balance").textContent="Lançamentos indisponíveis.";return}
+  const c=management.settings,today=crmDay(),current=today.slice(0,7),rows=ops.entries;
+  const sum=(items,kind)=>items.filter(e=>e.kind===kind).reduce((n,e)=>n+e.amount_cents,0);
+  const actual=rows.filter(e=>e.paid_date&&e.paid_date>=c.opening_date&&e.paid_date<=today);
+  let balance=c.opening_date&&c.opening_date<=today?c.opening_cents+sum(actual,"receita")-sum(actual,"despesa"):null;
+  $("planning-balance").textContent=balance===null?"Configure a data e o saldo inicial para calcular a projeção de caixa.":"Saldo gerencial até hoje: "+crmMoney(balance)+" (não é saldo bancário confirmado).";
+  const table=document.createElement("table"),head=document.createElement("thead"),body=document.createElement("tbody"),hr=document.createElement("tr");
+  for(const title of ["Mês","Meta entradas","Meta saídas","Realizado líquido","Em aberto líquido","Saldo projetado","Reserva desejada"])hr.append(text("th",title));
+  head.append(hr);table.append(head,body);
+  for(let index=0;index<12;index++){
+    const date=new Date(current+"-01T12:00:00Z");date.setUTCMonth(date.getUTCMonth()+index);const m=date.toISOString().slice(0,7);
+    const actual=rows.filter(e=>e.paid_date.startsWith(m)&&e.paid_date<=today);
+    const open=rows.filter(e=>!e.paid_date&&(e.due_date.startsWith(m)||index===0&&e.due_date<current+"-01"));
+    const scheduled=rows.filter(e=>e.paid_date.startsWith(m)&&e.paid_date>today);
+    const net=sum(open,"receita")-sum(open,"despesa")+sum(scheduled,"receita")-sum(scheduled,"despesa");
+    if(balance!==null)balance+=net;
+    const plan=management.budget.find(b=>b.month===m),tr=document.createElement("tr");
+    for(const val of [m,plan?crmMoney(plan.income_cents):"—",plan?crmMoney(plan.expense_cents):"—",crmMoney(sum(actual,"receita")-sum(actual,"despesa")),crmMoney(net),balance===null?"—":crmMoney(balance),plan?crmMoney(plan.reserve_cents):"—"])tr.append(text("td",val));
+    if(balance!==null&&(balance<0||plan&&balance<plan.reserve_cents))tr.children[5].className="negative";
+    body.append(tr);
+  }
+  target.append(table);
+}
+$("derive-hour").onclick=()=>{
+  const f=$("pricing-form").elements,productive=Number(f.productive.value),total=["fixed","variable","investment"].reduce((n,k)=>n+Number(f[k].value),0);
+  if(!(productive>0&&total>0&&Number.isFinite(total))||["fixed","variable","investment"].some(k=>Number(f[k].value)<0)){$("notice").textContent="Informe custos e horas produtivas válidos.";return}
+  f.rate.value=(total/productive).toFixed(2);$("pricing-proposal").disabled=true;quotedPrice=null;
+};
+$("pricing-form").oninput=()=>{$("pricing-result").replaceChildren();$("pricing-proposal").disabled=true;quotedPrice=null};
+$("pricing-form").onsubmit=event=>{
+  event.preventDefault();const f=event.currentTarget.elements,cost=Math.round(asCents(f.rate.value)*Number(f.hours.value))+asCents(f.extra.value),margin=asCents(f.margin.value),tax=asCents(f.tax.value);
+  if(!Number.isSafeInteger(cost)||cost<1||margin<0||tax<0||margin+tax>=10000){$("notice").textContent="Confira os custos e percentuais; margem e tributos devem somar menos de 100%.";return}
+  const price=Math.ceil(cost*10000/(10000-margin-tax));
+  if(!Number.isSafeInteger(price)||price>10000000000){$("notice").textContent="Valor acima do limite.";return}
+  quotedPrice=price;operationKpis("pricing-result",[["Custo estimado",crmMoney(cost)],["Preço sugerido",crmMoney(price)],["Tributos estimados",crmMoney(Math.round(price*tax/10000))],["Lucro estimado",crmMoney(price-cost-Math.round(price*tax/10000))]]);
+  $("pricing-proposal").disabled=false;
+};
+$("pricing-proposal").onclick=()=>{if(quotedPrice!==null&&discardPending()){quoteForProposal=quotedPrice;showView("proposals",true)}};
+$("proposal-convert").onsubmit=run(async()=>{
+  const p=proposalItems.find(item=>item.id===proposalId),f=$("proposal-convert").elements;
+  if(busy||!p||proposalDirty||p.status!=="aceita")return;
+  if(!confirm("Criar obra privada e "+f.installments.value+" parcela(s) totalizando "+crmMoney(p.total_cents)+"? Confira se ainda não foram cadastradas manualmente."))return;
+  busy=true;try{await request("gestao-contratar",{proposal:p.id,total_cents:p.total_cents,installments:Number(f.installments.value),first_due:f.first_due.value});await loadOperations();summarizeOperations();await loadProposals(p.id);$("proposal-convert-panel").hidden=true;$("notice").textContent="Contrato registrado, obra e parcelas criadas."}finally{busy=false}
+});
+$("work-template").onclick=run(async()=>{
+  if(busy||!workId||!ops)return;
+  const names=["Briefing","Medição","Desenvolvimento criativo","Projeto em 3D","Modelagem de interiores","Renderização","Apresentação","Alterações","Detalhamento","Correções","Apresentação final","Caderno técnico"];
+  const existing=ops.tasks.filter(t=>t.work===workId),missing=names.filter(n=>!existing.some(t=>t.title===n));
+  if(existing.length+missing.length>20){$("notice").textContent="O modelo excede o limite de 20 etapas.";return}
+  if(!missing.length||!confirm("Adicionar "+missing.length+" etapas padrão sem datas?"))return;
+  busy=true;try{for(const title of missing)await request("obras-tarefa",{work:workId,title,due_date:""});$("notice").textContent="Etapas adicionadas."}finally{try{await loadOperations();if(data){renderWorks();summarizeOperations()}}finally{busy=false}}
+});

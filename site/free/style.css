@@ -455,3 +455,19 @@ body:not(.studio) blockquote{font-family:var(--editorial);font-style:italic;line
   body.print-report #report-details{grid-template-columns:repeat(2,minmax(0,1fr))}
   body.print-report #report-document .report-group{break-inside:avoid}
 }
+
+/* Office navigation and private management views */
+#office .office-sidebar nav{display:flex;flex-direction:column;gap:.3rem;min-width:0}
+#office .office-nav-group{margin:0;padding:.15rem 0;border:0;color:#e7e4e0}
+#office .office-nav-group summary{cursor:pointer;font-size:.72rem;letter-spacing:.065em;text-transform:uppercase;color:#bdb8b4;padding:.65rem .55rem;list-style:revert}
+#office .office-nav-group button{width:100%;margin:.08rem 0;text-align:left}
+#office .office-sidebar{overflow-y:auto}
+.management-table{overflow-x:auto}
+.management-table table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
+.management-table :is(td,th){padding:.75rem;text-align:left;border-bottom:1px solid #ddd4ca}
+.management-table th{font-weight:700}
+.management-table .negative{color:#a12626;font-weight:700}
+#pricing-result{margin-top:1.25rem}
+#pricing-form>button{margin-top:.8rem}
+#proposal-convert-panel{margin-top:1rem}
+@media(max-width:640px){#office .office-sidebar nav{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem}#office .office-sidebar{overflow:visible}}

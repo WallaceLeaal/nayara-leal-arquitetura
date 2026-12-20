@@ -1,3 +1,4 @@
+import {managementSchema,managementAction} from "../../lib/management.mjs";
 import {operationsSchema,operationsAction} from "../../lib/operations.mjs";
 import {submitLead} from "../../lib/lead.mjs";
 import {categoryFor,ensureProjectCategory} from "../../lib/catalogue.mjs";
@@ -22,6 +23,7 @@ const ddl = [
   ...crmSchema,
   "CREATE TRIGGER IF NOT EXISTS proposal_unlink_client AFTER DELETE ON crm_contacts BEGIN UPDATE office_proposals SET client='' WHERE client=OLD.id; END",
   ...operationsSchema,
+  ...managementSchema,
   "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0, category TEXT NOT NULL DEFAULT 'outros')",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
   "CREATE INDEX IF NOT EXISTS gallery ON photos(entry)",
@@ -230,13 +232,14 @@ export async function onRequest({request,env,waitUntil}) {
     if(["propostas","propostas-salvar","propostas-excluir"].includes(route)){
       if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito às propostas.",403);
       if(!post&&route==="propostas"){
-        const rows=await list("SELECT * FROM office_proposals ORDER BY updated_at DESC,id LIMIT 500");
+        const rows=await list("SELECT p.*,EXISTS(SELECT 1 FROM management_contracts c WHERE c.proposal=p.id) AS converted FROM office_proposals p ORDER BY updated_at DESC,id LIMIT 500");
         return json({proposals:rows.map(p=>({...p,services:JSON.parse(p.services)}))});
       }
       if(!post||route==="propostas")return fail("Método inválido.",405);
       const input=await request.json(),id=input.id||crypto.randomUUID();
       const idValid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
       if(!idValid(id))return fail("Proposta inválida.");
+      if(input.id&&await sql("SELECT id FROM management_contracts WHERE proposal=?",id).first())return fail("Proposta convertida: preserve o registro original do contrato.",409);
       if(route==="propostas-excluir"){
         const [removed]=await db.batch([sql("DELETE FROM office_proposals WHERE id=?",id),sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,?,? WHERE changes()=1",now,actor.email,"Exclusão de proposta",id)]);
         return removed.meta.changes?json(true):fail("Proposta não encontrada.",404);
@@ -285,6 +288,7 @@ export async function onRequest({request,env,waitUntil}) {
       const [saved]=await db.batch([q,sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,?,? WHERE changes()=1",now,actor.email,input.id?"Edição de compromisso":"Criação de compromisso",id)]);
       return saved.meta.changes?json({id}):fail("Compromisso indisponível ou limite atingido.",409);
     }
+    if(route==="gestao"||route.startsWith("gestao-"))return await managementAction({route,post,request,actor,sql,list,db,now,json,fail});
     if(route==="obras"||route.startsWith("obras-")||route==="financeiro"||route.startsWith("financeiro-"))return await operationsAction({route,post,request,actor,sql,list,db,now,json,fail});
     if(route==="crm"||route.startsWith("crm-"))return await crmAction({route,post,request,url,actor,sql,list,db,now,json,fail});
     if(!post && route==="painel") return json({

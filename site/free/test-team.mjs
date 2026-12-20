@@ -50,6 +50,8 @@ export async function firstLogin(page,url) {
     await login("draft@example.org",await activate());
     for(const id of ["team","publish","audience","nav-crm","crm-overview","nav-customize","lead-notifications","nav-agenda","nav-proposals","nav-reports"]) assert.ok(await page.locator("#"+id).isHidden());
     assert.equal((await page.request.get(url+"/api/notificacoes")).status(),403);
+    assert.equal((await page.request.get(url+"/api/gestao")).status(),403);
+    for(const id of ["nav-settings","nav-planning","nav-pricing","nav-taxes","nav-contracts"])assert.ok(await page.locator("#"+id).isHidden());
     assert.equal((await page.request.get(url+"/api/propostas")).status(),403);
     assert.equal((await page.request.get(url+"/api/relatorios?mes=2027-01")).status(),403);
     assert.equal((await page.request.get(url+"/api/agenda?mes=2026-12")).status(),403);
