@@ -370,3 +370,17 @@ body:not(.studio) :is(input,select,textarea,button){font-family:var(--sans)}
 #office #items button[aria-pressed=true],#office :is(#crm-list,.management-list) button[aria-pressed=true]{background:#efe6dc;border-color:#815443}
 #office :is(button,a,input,select,textarea):focus-visible{outline-color:#b28264}
 @media(max-width:640px){body:not(.studio) .hero h1{font-size:clamp(2.4rem,9vw,3.8rem)}body:not(.studio) .header .brand span{font-size:1.6rem}}
+
+/* Bodoni Moda: títulos editoriais e marca; Jost permanece na leitura e na interface. */
+@font-face{font-family:"Bodoni Moda";src:url("/fonts/bodoni-moda-regular.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Bodoni Moda";src:url("/fonts/bodoni-moda-italic.woff") format("woff");font-weight:400;font-style:italic;font-display:swap}
+:root{--editorial:"Bodoni Moda",Didot,"Bodoni MT",Georgia,serif}
+body:not(.studio){--serif:var(--editorial)}
+body:not(.studio) :is(h1,h2,h3,dt){font-family:var(--editorial);font-weight:400;letter-spacing:-.025em;line-height:1.13}
+body:not(.studio) .hero h1{line-height:1.1;letter-spacing:-.035em}
+body:not(.studio) .brand span,.studio .header .brand span{font-family:var(--editorial);font-weight:400;font-style:normal;letter-spacing:-.025em;font-size:2rem}
+body:not(.studio) .project figcaption,body:not(.studio) .project.remote{font-family:var(--editorial);font-weight:400}
+body:not(.studio) .project figcaption{font-size:1.35rem}
+body:not(.studio) blockquote{font-family:var(--editorial);font-style:italic;line-height:1.3}
+.studio #access :is(h1,h2){font-family:var(--editorial);font-weight:400}
+@media(max-width:640px){body:not(.studio) .header .brand span,.studio .header .brand span{font-size:1.75rem}}
