@@ -8,6 +8,8 @@ import {ensureOwner, normalize, teamAction, teamSchema} from "../../lib/team.mjs
 import {allow, recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
 
 const ddl = [
+  "CREATE TABLE IF NOT EXISTS office_appointments(id TEXT PRIMARY KEY,title TEXT NOT NULL,day TEXT NOT NULL,time TEXT NOT NULL,notes TEXT NOT NULL,done INTEGER NOT NULL CHECK(done IN (0,1)))",
+  "CREATE INDEX IF NOT EXISTS office_appointments_day ON office_appointments(day)",
   "CREATE TABLE IF NOT EXISTS site_content(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS site_media(slot TEXT PRIMARY KEY CHECK(slot IN ('banner','portrait','logo')), alt TEXT NOT NULL, data BLOB NOT NULL)",
   ...recoverySchema,
@@ -190,8 +192,40 @@ export async function onRequest({request,env,waitUntil}) {
         SELECT 'task',t.id,t.title,t.due_date,t.work,2 FROM work_tasks t JOIN work_projects w ON w.id=t.work WHERE t.done=0 AND w.status NOT IN ('concluida','arquivada') AND t.due_date<>'' AND t.due_date<=?
         UNION ALL
         SELECT CASE WHEN kind='receita' THEN 'receive' ELSE 'pay' END,id,description,due_date,'',3 FROM finance_entries WHERE paid_date='' AND due_date<=?
-      ) SELECT kind,id,title,due,target,COUNT(*) OVER() AS total FROM pending ORDER BY CASE WHEN due<>'' AND due<? THEN 0 WHEN kind='lead' THEN 1 ELSE 2 END,due,priority,id LIMIT 50`,until,until,until,until,today);
+        UNION ALL
+        SELECT 'appointment',id,title,day,'',1 FROM office_appointments WHERE done=0 AND day<=?
+      ) SELECT kind,id,title,due,target,COUNT(*) OVER() AS total FROM pending ORDER BY CASE WHEN due<>'' AND due<? THEN 0 WHEN kind='lead' THEN 1 ELSE 2 END,due,priority,id LIMIT 50`,until,until,until,until,until,today);
       return json({total:rows[0]?.total||0,items:rows.map(({total,...item})=>item)});
+    }
+    if(route==="agenda"||route==="agenda-salvar"||route==="agenda-excluir"){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
+      const validDate=day=>typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day>="1900-01-01"&&day<="2100-12-31"&&!Number.isNaN(Date.parse(day+"T00:00:00Z"))&&new Date(day+"T00:00:00Z").toISOString().slice(0,10)===day;
+      if(!post&&route==="agenda"){
+        const month=url.searchParams.get("mes")||"";
+        if(!validDate(month+"-01"))return fail("Mês inválido.");
+        const from=month+"-01",to=month+"-31";
+        const rows=await list(`WITH events AS (
+          SELECT 'appointment' AS kind,id,title,day AS due,'' AS target,time,notes,done FROM office_appointments
+          UNION ALL SELECT 'return',id,name,next_contact,'','','',0 FROM crm_contacts WHERE stage NOT IN ('fechado','perdido')
+          UNION ALL SELECT 'work',id,title,due_date,'','','',CASE WHEN status='concluida' THEN 1 ELSE 0 END FROM work_projects WHERE status<>'arquivada'
+          UNION ALL SELECT 'task',t.id,t.title,t.due_date,t.work,'','',t.done FROM work_tasks t JOIN work_projects w ON w.id=t.work WHERE w.status<>'arquivada'
+          UNION ALL SELECT CASE WHEN kind='receita' THEN 'receive' ELSE 'pay' END,id,description,due_date,'','','',CASE WHEN paid_date<>'' THEN 1 ELSE 0 END FROM finance_entries
+        ) SELECT * FROM events WHERE due BETWEEN ? AND ? ORDER BY due,time,kind,id LIMIT 1001`,from,to);
+        return json({items:rows.slice(0,1000),truncated:rows.length>1000});
+      }
+      if(!post||route==="agenda")return fail("Método inválido.",405);
+      const input=await request.json();
+      const id=input.id||crypto.randomUUID();
+      if(typeof id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))return fail("Compromisso inválido.");
+      if(route==="agenda-excluir"){
+        const [removed]=await db.batch([sql("DELETE FROM office_appointments WHERE id=?",id),sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,?,? WHERE changes()=1",now,actor.email,"Exclusão de compromisso",id)]);
+        return removed.meta.changes?json(true):fail("Compromisso não encontrado.",404);
+      }
+      const {title,day,time,notes,done}=input;
+      if(typeof title!=="string"||!title.trim()||title.length>110||!validDate(day)||typeof time!=="string"||! /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)&&time!==""||typeof notes!=="string"||notes.length>800||typeof done!=="boolean")return fail("Confira os campos do compromisso.");
+      const q=input.id?sql("UPDATE office_appointments SET title=?,day=?,time=?,notes=?,done=? WHERE id=?",title.trim(),day,time,notes.trim(),done?1:0,id):sql("INSERT INTO office_appointments SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM office_appointments)<1000",id,title.trim(),day,time,notes.trim(),done?1:0);
+      const [saved]=await db.batch([q,sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,?,? WHERE changes()=1",now,actor.email,input.id?"Edição de compromisso":"Criação de compromisso",id)]);
+      return saved.meta.changes?json({id}):fail("Compromisso indisponível ou limite atingido.",409);
     }
     if(route==="obras"||route.startsWith("obras-")||route==="financeiro"||route.startsWith("financeiro-"))return await operationsAction({route,post,request,actor,sql,list,db,now,json,fail});
     if(route==="crm"||route.startsWith("crm-"))return await crmAction({route,post,request,url,actor,sql,list,db,now,json,fail});
