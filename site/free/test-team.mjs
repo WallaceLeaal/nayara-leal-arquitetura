@@ -48,8 +48,9 @@ export async function firstLogin(page,url) {
     await page.click("#exit");
     await page.locator("#login").waitFor();
     await login("draft@example.org",await activate());
-    for(const id of ["team","publish","audience","nav-crm","crm-overview","nav-customize","lead-notifications","nav-agenda"]) assert.ok(await page.locator("#"+id).isHidden());
+    for(const id of ["team","publish","audience","nav-crm","crm-overview","nav-customize","lead-notifications","nav-agenda","nav-proposals"]) assert.ok(await page.locator("#"+id).isHidden());
     assert.equal((await page.request.get(url+"/api/notificacoes")).status(),403);
+    assert.equal((await page.request.get(url+"/api/propostas")).status(),403);
     assert.equal((await page.request.get(url+"/api/agenda?mes=2026-12")).status(),403);
     assert.equal((await page.request.post(url+"/api/site-conteudo",{headers:{Origin:url},data:{headline:"editor"}})).status(),403);
     await page.click("#exit");
