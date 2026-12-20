@@ -3,6 +3,7 @@ let data, selected, recoveryEnabled = false;
 let view="overview", pending=[], busy=false;
 let crmContacts=null, crmId=null, crmEpoch=0;
 let bellEpoch=0,bellState=null;
+let agendaEpoch=0,agendaItems=[],agendaDay="",agendaId=null,agendaLoaded=false;
 let cmsEpoch=0,cmsDirty=false;
 let inviting=false, mfa=false, sealed="", siteKey="", widget;
 function clearEnrollment(){
@@ -136,6 +137,7 @@ function signedOut() {
   crmContacts=null;crmId=null;crmEpoch++;
   $("lead-notifications").hidden=true;bellEpoch++;bellState=null;closeBell();renderBell();
   clearOperations();
+  agendaEpoch++;agendaItems=[];agendaDay="";agendaId=null;agendaLoaded=false;$("agenda-form").reset();$("agenda-list").replaceChildren();$("agenda-grid").replaceChildren();$("agenda").hidden=true;
   for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
   $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value="";$("crm-history-panel").hidden=true;
   selected=null;
@@ -254,15 +256,17 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",crm:"CRM e clientes",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",agenda:"Agenda",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
 function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))&&(!cmsDirty||confirm("Descartar as alterações de texto não salvas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda"].includes(next)&&data.actor.role==="editor"))next="overview";
   if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value=""}}
-  if(view!==next){cmsEpoch++;cmsDirty=false;}
+  if(view!==next){cmsEpoch++;cmsDirty=false;agendaEpoch++;}
   view=next;
   closeBell();
+  $("agenda").hidden=next!=="agenda";
+  if(next==="agenda"){if(!agendaDay)agendaDay=crmDay();$("agenda-month").value=agendaDay.slice(0,7);loadAgenda().catch(error=>{$("notice").textContent=error.message});}
   $("customize").hidden=next!=="customize";
   if(next==="customize")loadCms().catch(error=>{$("notice").textContent=error.message});
   $("view-title").textContent=viewTitles[next];
@@ -435,7 +439,7 @@ async function refresh(id){
   $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
   $("crm-overview").hidden=editor;
   $("lead-notifications").hidden=editor;bellState=null;closeBell();renderBell();
-  $("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
+  $("nav-agenda").hidden=editor;$("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
   if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
   if(!data)return;
   if(!editor){try{await loadOperations()}catch(error){ops=null;$("notice").textContent=error.message}}else clearOperations();
@@ -655,7 +659,7 @@ async function loadCrm(){
   crmContacts=result.contacts;
   await refreshNotifications();
 }
-const bellLabels={lead:"Novo orçamento",return:"Retorno de cliente",work:"Prazo da obra",task:"Etapa da obra",receive:"Valor a receber",pay:"Conta a pagar"};
+const bellLabels={appointment:"Compromisso",lead:"Novo orçamento",return:"Retorno de cliente",work:"Prazo da obra",task:"Etapa da obra",receive:"Valor a receber",pay:"Conta a pagar"};
 function closeBell(focus=false){
   $("bell-panel").hidden=true;
   $("lead-notifications").setAttribute("aria-expanded","false");
@@ -685,9 +689,76 @@ async function refreshNotifications(){
     }
   }catch{if(data===session&&epoch===bellEpoch){bellState=null;renderBell()}}
 }
+async function loadAgenda(id){
+  const epoch=++agendaEpoch,active=data,month=$("agenda-month").value;
+  agendaLoaded=false;$("agenda-save").disabled=true;$("agenda-delete").disabled=true;
+  $("agenda-grid").replaceChildren();$("agenda-list").replaceChildren(text("p","Carregando compromissos…"));$("agenda-month-summary").textContent="Carregando…";
+  const result=await request("agenda?mes="+encodeURIComponent(month));
+  if(epoch!==agendaEpoch||data!==active||view!=="agenda")return;
+  agendaItems=result.items;agendaLoaded=true;
+  $("agenda-month-summary").textContent=result.truncated?"Mostrando os primeiros 1.000 registros.":format(agendaItems.length)+" registros no mês";
+  if(!agendaDay.startsWith(month+"-"))agendaDay=month+"-01";
+  selectAppointment(id);renderAgenda();
+}
+function selectAppointment(id){
+  const item=agendaItems.find(r=>r.kind==="appointment"&&r.id===id),form=$("agenda-form");
+  agendaId=item?.id||null;form.reset();
+  form.elements.agenda_day.value=item?.due||agendaDay;
+  if(item){form.elements.agenda_title.value=item.title;form.elements.agenda_time.value=item.time;form.elements.agenda_notes.value=item.notes;form.elements.agenda_done.checked=!!item.done;}
+  $("agenda-form-title").textContent=item?"Editar compromisso":"Novo compromisso";
+  $("agenda-save").disabled=!agendaLoaded;$("agenda-delete").disabled=!agendaLoaded;$("agenda-delete").hidden=!item;
+}
+function renderAgenda(){
+  const month=$("agenda-month").value,grid=$("agenda-grid"),list=$("agenda-list");
+  grid.replaceChildren();list.replaceChildren();
+  const first=new Date(month+"-01T12:00:00Z"),count=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  const byDay=new Map();
+  for(const event of agendaItems){if(!byDay.has(event.due))byDay.set(event.due,[]);byDay.get(event.due).push(event)}
+  for(let i=0;i<first.getUTCDay();i++){const blank=document.createElement("span");blank.setAttribute("aria-hidden","true");grid.append(blank)}
+  for(let day=1;day<=count;day++){
+    const date=month+"-"+String(day).padStart(2,"0"),events=byDay.get(date)||[],pending=events.filter(e=>!e.done).length;
+    const button=text("button",String(day));button.type="button";button.setAttribute("aria-pressed",String(date===agendaDay));
+    button.setAttribute("aria-label",dateLabel(date)+", "+events.length+" registros");
+    if(date===crmDay())button.setAttribute("aria-current","date");
+    if(events.length)button.append(text("small",String(events.length)));
+    if(pending)button.classList.add("has-pending");
+    button.onclick=()=>{if(!busy){agendaDay=date;selectAppointment();renderAgenda();$("agenda-grid").querySelector('[aria-pressed="true"]')?.focus()}};
+    grid.append(button);
+  }
+  $("agenda-day-title").textContent=dateLabel(agendaDay);
+  for(const item of byDay.get(agendaDay)||[]){
+    const button=text("button",item.title);button.type="button";
+    button.append(text("small",[bellLabels[item.kind],item.time,item.done?"Concluído":"Pendente"].filter(Boolean).join(" · ")));
+    if(item.kind==="appointment"){button.setAttribute("aria-pressed",String(item.id===agendaId));button.onclick=()=>{if(!busy){selectAppointment(item.id);renderAgenda();$("agenda-form").elements.agenda_title.focus()}}}
+    else button.onclick=run(()=>openNotification(item));
+    list.append(button);
+  }
+  if(!list.children.length)list.append(text("p","Nenhum compromisso neste dia."));
+}
+$("agenda-month").onchange=run(async()=>{if(!busy&&$("agenda-month").value){agendaDay=$("agenda-month").value+"-01";await loadAgenda()}});
+$("agenda-today").onclick=run(async()=>{if(!busy){agendaDay=crmDay();$("agenda-month").value=agendaDay.slice(0,7);await loadAgenda()}});
+$("agenda-new").onclick=()=>{if(!busy&&agendaLoaded){selectAppointment();renderAgenda();$("agenda-form").elements.agenda_title.focus()}};
+$("agenda-form").onsubmit=run(async()=>{
+  if(busy||!agendaLoaded||!data)return;busy=true;
+  const f=$("agenda-form").elements;
+  try{
+    const result=await request("agenda-salvar",{id:agendaId,title:f.agenda_title.value,day:f.agenda_day.value,time:f.agenda_time.value,notes:f.agenda_notes.value,done:f.agenda_done.checked});
+    if(!data)return;
+    agendaDay=f.agenda_day.value;$("agenda-month").value=agendaDay.slice(0,7);
+    await loadAgenda(result.id);await refreshNotifications();$("notice").textContent="Compromisso salvo.";
+  }finally{busy=false}
+});
+$("agenda-delete").onclick=run(async()=>{
+  if(busy||!agendaId||!confirm("Excluir este compromisso?"))return;busy=true;
+  try{await request("agenda-excluir",{id:agendaId});if(data){await loadAgenda();await refreshNotifications();$("notice").textContent="Compromisso excluído."}}finally{busy=false}
+});
+
 async function openNotification(item){
   if(!data||busy||!discardPending())return;
   const active=data;
+  if(item.kind==="appointment"){
+    agendaDay=item.due;showView("agenda",true);await loadAgenda(item.id);return;
+  }
   if(["lead","return"].includes(item.kind)){
     await loadCrm();if(data!==active||busy)return;
     renderCrmSummary();showView("crm",true);
