@@ -181,6 +181,33 @@ export async function onRequest({request,env,waitUntil}) {
     if(post && ["aceitar-convite","convidar","desativar"].includes(route))
       return await teamAction({mfa,route,request,actor,sql,env,now,derive,hash,json,fail,cookie});
     if(!actor) return fail("Entre para acessar o painel.",401);
+    if(!post && route==="relatorios"){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito aos relatórios.",403);
+      const month=url.searchParams.get("mes")||"";
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month<"1900-01"||month>"2100-12")return fail("Mês inválido.");
+      const from=month+"-01",to=month+"-31";
+      const start=Date.parse(from+"T00:00:00-03:00")/1000;
+      const next=new Date(from+"T12:00:00Z");next.setUTCMonth(next.getUTCMonth()+1);
+      const end=Date.parse(next.toISOString().slice(0,10)+"T00:00:00-03:00")/1000;
+      const [contacts,proposals,works,tasks,appointments,audience,finance]=await Promise.all([
+        list("SELECT source,COUNT(*) AS n FROM crm_contacts WHERE created_at>=? AND created_at<? GROUP BY source ORDER BY source",start,end),
+        list("SELECT status,COUNT(*) AS n,SUM(total_cents) AS cents FROM office_proposals WHERE created_at>=? AND created_at<? GROUP BY status ORDER BY status",start,end),
+        list("SELECT status,COUNT(*) AS n FROM work_projects WHERE due_date BETWEEN ? AND ? AND status<>'arquivada' GROUP BY status",from,to),
+        list("SELECT t.done,COUNT(*) AS n FROM work_tasks t JOIN work_projects w ON w.id=t.work WHERE t.due_date BETWEEN ? AND ? AND w.status<>'arquivada' GROUP BY t.done",from,to),
+        list("SELECT done,COUNT(*) AS n FROM office_appointments WHERE day BETWEEN ? AND ? GROUP BY done",from,to),
+        list("SELECT kind,SUM(n) AS n FROM counts WHERE day BETWEEN ? AND ? GROUP BY kind",from,to),
+        list("SELECT kind,description,category,amount_cents,due_date,paid_date FROM finance_entries WHERE due_date BETWEEN ? AND ? OR paid_date BETWEEN ? AND ? ORDER BY due_date,id",from,to,from,to)
+      ]);
+      const paid=finance.filter(e=>e.paid_date.startsWith(month)),open=finance.filter(e=>!e.paid_date&&e.due_date.startsWith(month));
+      const sum=(rows,kind)=>rows.filter(e=>e.kind===kind).reduce((n,e)=>n+e.amount_cents,0);
+      const received=sum(paid,"receita"),spent=sum(paid,"despesa");
+      return json({month,contacts,proposals,works,tasks,appointments,audience,finance,metrics:{
+        received,spent,balance:received-spent,receivable:sum(open,"receita"),payable:sum(open,"despesa"),
+        contacts:contacts.reduce((n,e)=>n+e.n,0),proposals:proposals.reduce((n,e)=>n+e.n,0),
+        accepted:proposals.filter(e=>e.status==="aceita").reduce((n,e)=>n+e.cents,0),
+        works:works.reduce((n,e)=>n+e.n,0),tasks:tasks.reduce((n,e)=>n+e.n,0),completedTasks:tasks.filter(e=>e.done).reduce((n,e)=>n+e.n,0)
+      }});
+    }
     if(!post && route==="notificacoes"){
       if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
       const today=new Date((now-10800)*1000).toISOString().slice(0,10);
