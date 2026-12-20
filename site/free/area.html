@@ -29,6 +29,7 @@
     <p class="nav-caption">ESCRITÓRIO</p>
     <button type="button" data-view="overview" id="nav-overview"><span aria-hidden="true">▦</span> Visão geral</button>
     <button type="button" data-view="crm" id="nav-crm"><span aria-hidden="true">◎</span> CRM e clientes</button>
+    <button type="button" data-view="agenda" id="nav-agenda"><span aria-hidden="true">▦</span> Agenda</button>
     <button type="button" data-view="works" id="nav-works"><span aria-hidden="true">▣</span> Obras e cronogramas</button>
     <button type="button" data-view="finance" id="nav-finance"><span aria-hidden="true">＄</span> Financeiro</button>
     <button type="button" data-view="projects" id="nav-projects"><span aria-hidden="true">▤</span> Projetos</button>
@@ -95,6 +96,12 @@
 <section id="crm-history-panel" hidden><h3>Histórico de atendimento</h3><p class="office-muted">Últimos 100 registros. Evite dados pessoais desnecessários nas anotações.</p>
 <form id="crm-note-form"><label>Nova anotação<textarea name="note" maxlength="1000" required rows="3" placeholder="Resumo do atendimento"></textarea></label><button type="submit">Registrar atendimento</button></form>
 <ol id="crm-history"></ol></section>
+</div></div></section>
+<section id="agenda" hidden>
+<div class="panel-heading"><div><h2>Agenda do escritório</h2><p>Compromissos, retornos, prazos de obras e vencimentos.</p></div><button id="agenda-today" type="button">Hoje</button></div>
+<div class="agenda-layout"><div class="office-panel"><div class="agenda-toolbar"><label>Mês<input id="agenda-month" type="month" min="1900-01" max="2100-12"></label><p id="agenda-month-summary" role="status"></p></div><div class="agenda-weekdays" aria-hidden="true"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div><div id="agenda-grid" class="agenda-grid" aria-label="Dias do mês"></div></div>
+<div class="office-panel"><div class="panel-heading"><h3 id="agenda-day-title">Compromissos do dia</h3><button id="agenda-new" type="button">+ Novo</button></div><div id="agenda-list" class="management-list"></div>
+<form id="agenda-form"><h3 id="agenda-form-title">Novo compromisso</h3><label>Título<input name="agenda_title" required maxlength="110"></label><div class="crm-fields"><label>Data<input type="date" name="agenda_day" required min="1900-01-01" max="2100-12-31"></label><label>Horário (opcional)<input type="time" name="agenda_time"></label></div><label>Observações<textarea name="agenda_notes" maxlength="800" rows="3"></textarea></label><label class="agenda-done"><input type="checkbox" name="agenda_done"> Concluído</label><div class="office-actions"><button type="submit" id="agenda-save">Salvar compromisso</button><button type="button" id="agenda-delete" class="office-danger" hidden>Excluir compromisso</button></div></form>
 </div></div></section>
 <section id="works" hidden>
 <div class="panel-heading"><div><h2>Gestão de obras</h2><p>Obras privadas, prazos e etapas. Nada é publicado no portfólio por este módulo.</p></div><button id="work-new" type="button">+ Nova obra</button></div>
