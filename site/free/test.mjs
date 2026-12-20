@@ -34,7 +34,9 @@ try {
     page.on("response",r=>{if (!r.ok()) errors.push(r.url())});
     await page.goto(url);
     await page.evaluate(()=>document.fonts.ready);
-    assert.match(await page.locator("h1").evaluate(el=>getComputedStyle(el).fontFamily),/Jost/);
+    assert.match(await page.locator("h1").evaluate(el=>getComputedStyle(el).fontFamily),/Bodoni Moda/);
+    assert.match(await page.locator("body").evaluate(el=>getComputedStyle(el).fontFamily),/Jost/);
+    assert.ok(await page.evaluate(()=>[...document.fonts].some(f=>f.family.replaceAll('"','')==="Bodoni Moda"&&f.status==="loaded")));
     assert.ok(await page.evaluate(()=>[...document.fonts].some(f=>f.family==="Jost"&&f.status==="loaded")));
     assert.equal(await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href"),"/favicon.svg");
     await page.locator(".slides button").last().click();
