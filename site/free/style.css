@@ -314,3 +314,19 @@ body:not(.studio) #quote-form button:disabled{opacity:.65;cursor:wait}
 #customize .cms-media-form{min-width:0;border:1px solid #ded7d0;border-radius:8px;padding:16px;align-content:start}
 #customize .photo-card{max-width:100%;margin:0 0 12px}
 #customize .photo-card img{display:block;width:100%;height:150px;object-fit:contain;background:#f5f1ec}
+
+/* Sino de pendências */
+#office .office-bell{position:relative;flex:none}
+#office #lead-notifications{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
+#office #lead-count{position:absolute;right:-7px;top:-6px;min-width:21px;height:21px;font-size:11px;padding:0 5px;border:2px solid white;white-space:nowrap}
+#office #bell-panel{position:absolute;z-index:30;right:0;top:calc(100% + 12px);width:min(350px,calc(100vw - 32px));max-height:min(65vh,480px);overflow:auto;background:#fff;border:1px solid var(--office-border);border-radius:12px;padding:14px;box-shadow:0 12px 36px #231c1930;color:var(--office-ink)}
+#office .bell-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#office .bell-heading h2{font-size:17px;margin:0}
+#office #bell-close{background:transparent;color:var(--office-ink);font-size:24px;padding:0;width:34px;height:34px;line-height:1;border:0}
+#office #bell-status{font-size:12px;color:var(--office-ink);margin:8px 0 10px}
+#office #bell-list{display:grid;gap:6px}
+#office .bell-item{background:#f6f3ef;color:var(--office-ink);text-align:left;border:0;border-left:3px solid transparent;border-radius:5px;padding:10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+#office .bell-item:hover{background:#eee7df}
+#office .bell-item.is-late{border-left-color:#815443}
+#office .bell-item small{display:block;margin-top:4px;font-size:12px;font-weight:400}
+@media(max-width:640px){#office #bell-panel{position:fixed;top:90px;right:16px;left:16px;width:auto;max-height:65vh}}
