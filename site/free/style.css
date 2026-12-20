@@ -384,3 +384,21 @@ body:not(.studio) .project figcaption{font-size:1.35rem}
 body:not(.studio) blockquote{font-family:var(--editorial);font-style:italic;line-height:1.3}
 .studio #access :is(h1,h2){font-family:var(--editorial);font-weight:400}
 @media(max-width:640px){body:not(.studio) .header .brand span,.studio .header .brand span{font-size:1.75rem}}
+
+/* Agenda integrada do escritório */
+.agenda-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1rem;align-items:start}
+.agenda-toolbar{display:flex;justify-content:space-between;align-items:end;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+#office .agenda-toolbar label{max-width:210px}
+#office .agenda-toolbar p{font-size:.8rem;color:var(--office-sub)}
+.agenda-weekdays,.agenda-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.agenda-weekdays{font-size:.75rem;color:var(--office-sub);margin-bottom:.5rem;line-height:1.5}
+#office .agenda-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;gap:2px;color:var(--office-ink);background:#f6f3ef;border:1px solid var(--office-border);border-radius:7px;min-width:0;min-height:54px;padding:.35rem;line-height:1.1}
+#office .agenda-grid button[aria-current="date"]{border:2px solid #815443}
+#office .agenda-grid button[aria-pressed="true"]{background:#815443;color:#fff;border-color:#815443}
+#office .agenda-grid small{font-size:.72rem;font-weight:600;color:inherit;letter-spacing:0}
+#office .agenda-grid .has-pending small{border-radius:10px;background:#e9d8ca;color:#58382d;padding:.1rem .4rem}
+#office .agenda-grid button[aria-pressed="true"] small{background:#f5e9df;color:#58382d}
+#office .agenda-done{display:flex;align-items:center;gap:.5rem}
+#office .agenda-done input{accent-color:#815443;width:18px;height:18px}
+@media(max-width:1100px){.agenda-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.agenda-weekdays,.agenda-grid{gap:3px}#office .agenda-grid button{padding:.2rem;min-height:44px;font-size:.88rem}}
