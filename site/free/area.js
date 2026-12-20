@@ -3,6 +3,7 @@ let data, selected, recoveryEnabled = false;
 let view="overview", pending=[], busy=false;
 let crmContacts=null, crmId=null, crmEpoch=0;
 let bellEpoch=0,bellState=null;
+let proposalEpoch=0,proposalItems=[],proposalId=null,proposalLoaded=false,proposalDirty=false;
 let agendaEpoch=0,agendaItems=[],agendaDay="",agendaId=null,agendaLoaded=false;
 let cmsEpoch=0,cmsDirty=false;
 let inviting=false, mfa=false, sealed="", siteKey="", widget;
@@ -137,6 +138,7 @@ function signedOut() {
   crmContacts=null;crmId=null;crmEpoch++;
   $("lead-notifications").hidden=true;bellEpoch++;bellState=null;closeBell();renderBell();
   clearOperations();
+  proposalEpoch++;proposalItems=[];proposalId=null;proposalLoaded=false;proposalDirty=false;$("proposal-form").reset();$("proposal-list").replaceChildren();$("proposal-services").replaceChildren();$("proposal-document").replaceChildren();$("proposal-preview-panel").hidden=true;$("proposals").hidden=true;document.body.classList.remove("print-proposal");
   agendaEpoch++;agendaItems=[];agendaDay="";agendaId=null;agendaLoaded=false;$("agenda-form").reset();$("agenda-list").replaceChildren();$("agenda-grid").replaceChildren();$("agenda").hidden=true;
   for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
   $("crm-form").reset();$("crm-note-form").reset();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value="";$("crm-history-panel").hidden=true;
@@ -256,15 +258,17 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",crm:"CRM e clientes",agenda:"Agenda",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
-function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))&&(!cmsDirty||confirm("Descartar as alterações de texto não salvas?"))}
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",proposals:"Propostas comerciais",agenda:"Agenda",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
+function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))&&(!cmsDirty||confirm("Descartar as alterações de texto não salvas?"))&&(!proposalDirty||confirm("Descartar as alterações da proposta não salvas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda","proposals"].includes(next)&&data.actor.role==="editor"))next="overview";
   if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value=""}}
-  if(view!==next){cmsEpoch++;cmsDirty=false;agendaEpoch++;}
+  if(view!==next){cmsEpoch++;cmsDirty=false;agendaEpoch++;proposalEpoch++;proposalDirty=false;$("proposal-preview-panel").hidden=true;}
   view=next;
   closeBell();
+  $("proposals").hidden=next!=="proposals";
+  if(next==="proposals")loadProposals().catch(error=>{$("notice").textContent=error.message});
   $("agenda").hidden=next!=="agenda";
   if(next==="agenda"){if(!agendaDay)agendaDay=crmDay();$("agenda-month").value=agendaDay.slice(0,7);loadAgenda().catch(error=>{$("notice").textContent=error.message});}
   $("customize").hidden=next!=="customize";
@@ -439,7 +443,7 @@ async function refresh(id){
   $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
   $("crm-overview").hidden=editor;
   $("lead-notifications").hidden=editor;bellState=null;closeBell();renderBell();
-  $("nav-agenda").hidden=editor;$("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
+  $("nav-proposals").hidden=editor;$("nav-agenda").hidden=editor;$("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
   if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
   if(!data)return;
   if(!editor){try{await loadOperations()}catch(error){ops=null;$("notice").textContent=error.message}}else clearOperations();
@@ -689,6 +693,102 @@ async function refreshNotifications(){
     }
   }catch{if(data===session&&epoch===bellEpoch){bellState=null;renderBell()}}
 }
+const proposalLabels={rascunho:"Rascunho",enviada:"Enviada",aceita:"Aceita",recusada:"Recusada"};
+async function loadProposals(id){
+  const epoch=++proposalEpoch,active=data;
+  proposalLoaded=false;$("proposal-save").disabled=true;$("proposal-preview").disabled=true;
+  $("proposal-list").replaceChildren(text("p","Carregando propostas…"));
+  const result=await request("propostas");
+  if(epoch!==proposalEpoch||data!==active||view!=="proposals")return;
+  proposalItems=result.proposals;proposalLoaded=true;
+  selectProposal(id);renderProposalList();
+}
+function renderProposalList(){
+  const target=$("proposal-list");target.replaceChildren();
+  const query=$("proposal-search").value.trim().toLocaleLowerCase("pt-BR");
+  for(const p of proposalItems){
+    if(![p.client_name,p.title,proposalLabels[p.status]].join(" ").toLocaleLowerCase("pt-BR").includes(query))continue;
+    const button=text("button",p.title);button.type="button";button.setAttribute("aria-pressed",String(p.id===proposalId));
+    button.append(text("small",p.client_name+" · "+crmMoney(p.total_cents)+" · "+proposalLabels[p.status]));
+    button.onclick=()=>{if(!busy&&(!proposalDirty||confirm("Descartar as alterações não salvas?"))){selectProposal(p.id);renderProposalList()}};
+    target.append(button);
+  }
+  if(!target.children.length)target.append(text("p","Nenhuma proposta encontrada."));
+}
+function proposalTotal(){
+  let sum=0;
+  for(const input of $("proposal-services").querySelectorAll("[data-amount]"))sum+=Math.round((Number(input.value)||0)*100);
+  $("proposal-total").textContent=crmMoney(sum);
+}
+function proposalChanged(){
+  proposalDirty=true;$("proposal-preview").disabled=true;$("proposal-preview-panel").hidden=true;
+}
+function addProposalService(service={}){
+  const target=$("proposal-services");if(target.children.length>=20)return;
+  const row=document.createElement("div");row.className="proposal-service";
+  const desc=text("label","Serviço"),input=document.createElement("input");input.dataset.description="";input.required=true;input.maxLength=150;input.value=service.description||"";desc.append(input);
+  const price=text("label","Valor (R$)"),amount=document.createElement("input");amount.type="number";amount.min="0";amount.max="100000000";amount.step=".01";amount.required=true;amount.dataset.amount="";amount.value=service.amount_cents==null?"":(service.amount_cents/100).toFixed(2);price.append(amount);
+  const remove=text("button","Retirar");remove.type="button";remove.className="office-danger";
+  remove.onclick=()=>{if(!busy&&target.children.length>1){row.remove();proposalChanged();proposalTotal()}};
+  row.append(desc,price,remove);target.append(row);proposalTotal();
+}
+function selectProposal(id){
+  const p=proposalItems.find(x=>x.id===id),f=$("proposal-form").elements;
+  proposalId=p?.id||null;proposalDirty=false;$("proposal-form").reset();$("proposal-services").replaceChildren();$("proposal-preview-panel").hidden=true;$("proposal-document").replaceChildren();
+  optionList(f.prop_client,(crmContacts||[]).map(c=>[c.id,c.name]),"Sem vínculo",p?.client||"");
+  f.prop_client_name.value=p?.client_name||"";f.prop_title.value=p?.title||"";f.prop_status.value=p?.status||"rascunho";f.prop_conditions.value=p?.conditions||"";f.prop_delivery.value=p?.delivery||"";
+  f.prop_valid_until.value=p?.valid_until||new Date(Date.now()-10800000+15*86400000).toISOString().slice(0,10);
+  for(const service of p?.services||[{}])addProposalService(service);
+  $("proposal-form-title").textContent=p?"Editar proposta":"Nova proposta";
+  $("proposal-save").disabled=!proposalLoaded;$("proposal-preview").disabled=!p;$("proposal-delete").hidden=!p;
+}
+$("proposal-form").oninput=()=>{proposalChanged();proposalTotal()};
+$("proposal-form").elements.prop_client.onchange=()=>{
+  const c=crmContacts?.find(c=>c.id===$("proposal-form").elements.prop_client.value);
+  if(c)$("proposal-form").elements.prop_client_name.value=c.name;
+  proposalChanged();
+};
+$("proposal-search").oninput=renderProposalList;
+$("proposal-new").onclick=()=>{if(!busy&&(!proposalDirty||confirm("Descartar as alterações não salvas?"))){selectProposal();renderProposalList();$("proposal-form").elements.prop_title.focus()}};
+$("proposal-add-service").onclick=()=>{if(!busy){if($("proposal-services").children.length>=20){$("notice").textContent="Limite de 20 serviços por proposta.";return}addProposalService();proposalChanged();}};
+$("proposal-form").onsubmit=run(async()=>{
+  if(busy||!proposalLoaded)return;busy=true;
+  const f=$("proposal-form").elements;
+  try{
+    const services=[...$("proposal-services").children].map(row=>({description:row.querySelector("[data-description]").value,amount_cents:Math.round(Number(row.querySelector("[data-amount]").value)*100)}));
+    const result=await request("propostas-salvar",{id:proposalId,client:f.prop_client.value,client_name:f.prop_client_name.value,title:f.prop_title.value,services,conditions:f.prop_conditions.value,delivery:f.prop_delivery.value,valid_until:f.prop_valid_until.value,status:f.prop_status.value});
+    if(data){await loadProposals(result.id);$("notice").textContent="Proposta salva."}
+  }finally{busy=false}
+});
+$("proposal-delete").onclick=run(async()=>{
+  if(busy||!proposalId||!confirm("Excluir permanentemente esta proposta?"))return;busy=true;
+  try{await request("propostas-excluir",{id:proposalId});if(data){await loadProposals();$("notice").textContent="Proposta excluída."}}finally{busy=false}
+});
+function renderProposalDocument(p){
+  const doc=$("proposal-document");doc.replaceChildren();
+  const header=document.createElement("header");header.className="proposal-doc-header";
+  const logo=new Image();logo.src="/favicon.svg";logo.alt="Monograma Nayara Leal";logo.width=48;logo.height=48;
+  const brand=document.createElement("div");brand.append(text("strong","Nayara Leal"),text("p","Arquitetura e Interiores"));header.append(logo,brand);doc.append(header);
+  doc.append(text("h2","Proposta comercial"),text("p",p.title),text("p","Cliente: "+p.client_name),text("p","Referência: "+p.id.slice(0,8).toUpperCase()),text("p","Validade: "+dateLabel(p.valid_until)));
+  if(p.status==="rascunho")doc.append(text("p","RASCUNHO"));
+  const table=document.createElement("table"),head=document.createElement("thead"),row=document.createElement("tr");
+  for(const label of ["Serviços","Honorários"]){const th=text("th",label);th.scope="col";row.append(th)}head.append(row);table.append(head);
+  const body=document.createElement("tbody");for(const s of p.services){const r=document.createElement("tr");r.append(text("td",s.description),text("td",crmMoney(s.amount_cents)));body.append(r)}table.append(body);doc.append(table);
+  const total=text("p","Investimento total: ");total.className="proposal-doc-total";total.append(text("strong",crmMoney(p.total_cents)));doc.append(total);
+  doc.append(text("h3","Condições de pagamento"),text("p",p.conditions),text("h3","Prazo de entrega"),text("p",p.delivery));
+  doc.append(text("p","Proposta comercial, sujeita à confirmação das partes."));
+}
+$("proposal-preview").onclick=()=>{
+  const p=proposalItems.find(x=>x.id===proposalId);if(!p||proposalDirty)return;
+  renderProposalDocument(p);$("proposal-preview-panel").hidden=false;$("proposal-print-btn").focus();
+};
+$("proposal-close-preview").onclick=()=>{$("proposal-preview-panel").hidden=true;$("proposal-preview").focus()};
+$("proposal-print-btn").onclick=()=>{
+  if(!proposalId||proposalDirty||$("proposal-preview-panel").hidden)return;
+  document.body.classList.add("print-proposal");window.print();
+};
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-proposal"));
+
 async function loadAgenda(id){
   const epoch=++agendaEpoch,active=data,month=$("agenda-month").value;
   agendaLoaded=false;$("agenda-save").disabled=true;$("agenda-delete").disabled=true;
