@@ -32,6 +32,7 @@
     <button type="button" data-view="proposals" id="nav-proposals"><span aria-hidden="true">▤</span> Propostas comerciais</button>
     <button type="button" data-view="agenda" id="nav-agenda"><span aria-hidden="true">▦</span> Agenda</button>
     <button type="button" data-view="works" id="nav-works"><span aria-hidden="true">▣</span> Obras e cronogramas</button>
+    <button type="button" data-view="reports" id="nav-reports"><span aria-hidden="true">▥</span> Relatórios</button>
     <button type="button" data-view="finance" id="nav-finance"><span aria-hidden="true">＄</span> Financeiro</button>
     <button type="button" data-view="projects" id="nav-projects"><span aria-hidden="true">▤</span> Projetos</button>
     <button type="button" data-view="partners" id="nav-partners"><span aria-hidden="true">◇</span> Parceiros</button>
@@ -98,6 +99,12 @@
 <form id="crm-note-form"><label>Nova anotação<textarea name="note" maxlength="1000" required rows="3" placeholder="Resumo do atendimento"></textarea></label><button type="submit">Registrar atendimento</button></form>
 <ol id="crm-history"></ol></section>
 </div></div></section>
+<section id="reports" hidden><div class="panel-heading"><div><h2>Relatórios gerenciais</h2><p>Indicadores por mês e exportação dos dados do escritório.</p></div><label>Competência<input type="month" id="report-month" min="1900-01" max="2100-12"></label></div>
+<div class="office-panel report-actions"><button type="button" id="report-refresh">Atualizar</button><button type="button" id="report-csv" disabled>Exportar indicadores CSV</button><button type="button" id="report-finance-csv" disabled>Exportar financeiro CSV</button><button type="button" id="report-print" disabled>Imprimir / Salvar PDF</button><p id="report-status" role="status"></p></div>
+<div id="report-document" class="office-panel" hidden><header class="report-print-header"><img src="/favicon.svg" alt="" width="40" height="40"><div><strong>Nayara Leal</strong><p>Relatório gerencial · <span id="report-period"></span></p></div></header>
+<h3>Financeiro</h3><p class="office-muted">Realizado pela data do pagamento. Em aberto pela data de vencimento e situação atual.</p><div class="office-kpis" id="report-finance-kpis"></div>
+<h3>Comercial e operações</h3><p class="office-muted">Contatos e propostas pela data de criação; os status refletem o momento da consulta. Prazos de obras e etapas pelo vencimento.</p><div class="office-kpis" id="report-operation-kpis"></div><div id="report-details"></div></div></section>
+
 <section id="proposals" hidden><div class="panel-heading"><div><h2>Propostas comerciais</h2><p>Crie e acompanhe propostas de serviços e exporte a versão para o cliente.</p></div><button id="proposal-new" type="button">+ Nova proposta</button></div>
 <div class="office-work"><div class="office-panel"><label>Buscar proposta<input id="proposal-search" type="search" placeholder="Cliente ou projeto"></label><div id="proposal-list" class="management-list"></div></div>
 <div class="office-panel"><h3 id="proposal-form-title">Nova proposta</h3><form id="proposal-form">
