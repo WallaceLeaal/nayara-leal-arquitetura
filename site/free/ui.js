@@ -40,25 +40,31 @@ function wireGallery(dialog,photos) {
 }
 wireGallery(document.querySelector("dialog"),[...document.querySelectorAll(".zoom")]);
 
+let setHeroHighlights=()=>{};
 const slides=document.querySelector(".slides");
 if(slides){
   const photo=document.querySelector(".hero-image img");
   const source=document.querySelector(".hero-image source");
   const mobile=source.srcset;
-  const choices=[[photo.src,photo.alt],...JSON.parse(slides.dataset.photos)];
+  let choices=[[photo.src,photo.alt,mobile],...JSON.parse(slides.dataset.photos)];
   let i=0;
   function step(d){
     i=(i+d+choices.length)%choices.length;
-    source.srcset=i?choices[i][0]:mobile;
+    source.srcset=choices[i][2]||choices[i][0];
     photo.src=choices[i][0];
     photo.alt=choices[i][1];
-    slides.querySelector("span").textContent="0"+(i+1)+" / 0"+choices.length;
+    slides.querySelector("span").textContent=String(i+1).padStart(2,"0")+" / "+String(choices.length).padStart(2,"0");
     if(d && !matchMedia("(prefers-reduced-motion: reduce)").matches) photo.animate([{opacity:.55},{opacity:1}],{duration:500});
   }
   slides.hidden=choices.length<2;
   slides.firstElementChild.onclick=()=>step(-1);
   slides.lastElementChild.onclick=()=>step(1);
   step(0);
+  setHeroHighlights=hero=>{
+    if(!Array.isArray(hero)||!hero.length)return;
+    choices=hero.map(h=>["/api/foto/"+h.photo,h.alt,"/api/foto/"+h.photo+"?mini=1"]);
+    i=0;slides.hidden=choices.length<2;step(0);
+  };
 }
 if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
   const observer=new IntersectionObserver(entries=>entries.forEach(e=>{
@@ -150,7 +156,8 @@ async function catalogue(){
   if(!grid && !partners) return;
   const response=await fetch("/api/acervo",{credentials:"omit"});
   if(!response.ok) return;
-  const {entries,photos}=await response.json();
+  const {entries,photos,hero}=await response.json();
+  setHeroHighlights(hero);
   for(const item of entries){
     const box=document.createElement("article");
     box.append(element("h3",item.title),element("p",item.detail));
@@ -163,6 +170,7 @@ async function catalogue(){
       partners.hidden=false;
       partners.querySelector("div").append(box);
     } else if(item.kind==="projeto" && grid){
+      if(document.querySelector("#projetos") && item.featured===0)continue;
       const gallery=photos.filter(f=>f.entry===item.id);
       if(!gallery.length) continue;
       const trigger=document.createElement("a");
