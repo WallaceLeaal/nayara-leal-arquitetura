@@ -402,3 +402,32 @@ body:not(.studio) blockquote{font-family:var(--editorial);font-style:italic;line
 #office .agenda-done input{accent-color:#815443;width:18px;height:18px}
 @media(max-width:1100px){.agenda-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.agenda-weekdays,.agenda-grid{gap:3px}#office .agenda-grid button{padding:.2rem;min-height:44px;font-size:.88rem}}
+
+/* Propostas comerciais e impressão em A4 */
+#office .proposal-service{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:.65rem;padding:.75rem 0;border-bottom:1px solid var(--office-border)}
+#office .proposal-service button{font-size:.8rem;padding:.55rem;min-height:44px}
+#office .proposal-total{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;background:#eee6de;padding:1rem;color:#58382d;border-radius:8px;font-weight:700;flex-wrap:wrap}
+#office .proposal-total strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+#proposal-document{max-width:210mm;min-height:0;margin:1.5rem auto 0;border:1px solid #ded2c6;padding:clamp(1rem,4vw,2.5rem);background:#fff;color:#272522;overflow-wrap:anywhere}
+#proposal-document .proposal-doc-header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #815443;padding-bottom:1rem;margin-bottom:1.75rem;color:#815443}
+#proposal-document .proposal-doc-header img{width:48px;height:48px;object-fit:contain;flex:none}
+#proposal-document .proposal-doc-header strong{font:400 1.9rem/1.1 var(--editorial);color:#815443}
+#office #proposal-document h2{font:400 2.2rem/1.12 var(--editorial);color:#815443;margin-bottom:1rem}
+#office #proposal-document h3{font:700 1.05rem/1.3 var(--sans);margin-top:1.3rem;color:#815443}
+#proposal-document p{white-space:pre-wrap}
+#proposal-document table{width:100%;border-collapse:collapse;margin-top:1.5rem;text-align:left;table-layout:fixed}
+#proposal-document th,#proposal-document td{padding:.65rem .4rem;border-bottom:1px solid #e1d5ca;vertical-align:top;overflow-wrap:anywhere}
+#proposal-document th{color:#815443}
+#proposal-document :is(th,td):last-child{width:34%;text-align:right;font-variant-numeric:tabular-nums}
+#office #proposal-document .proposal-doc-total{padding:.8rem 0;text-align:right;font-size:1.15rem;font-weight:700;color:#815443;border-bottom:2px solid #815443}
+@media(max-width:640px){#office .proposal-service{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#office .proposal-service label:first-child{grid-column:1/-1}}
+@page{size:A4;margin:15mm}
+@media print{
+  body.print-proposal{background:#fff!important;color:#272522!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-proposal>.header,body.print-proposal #notice,body.print-proposal #access,body.print-proposal #office>.office-sidebar,body.print-proposal #office>.office-main>:not(#proposals),body.print-proposal #proposals>:not(#proposal-preview-panel),body.print-proposal #proposal-preview-panel>:not(#proposal-document){display:none!important}
+  body.print-proposal main.frame,body.print-proposal #office,body.print-proposal #office>.office-main,body.print-proposal #proposals,body.print-proposal #proposal-preview-panel,body.print-proposal #proposal-document{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+  body.print-proposal #proposal-document{font-size:11pt;line-height:1.5}
+  body.print-proposal #proposal-document :is(h2,h3){break-after:avoid}
+  body.print-proposal #proposal-document tr{break-inside:avoid}
+  body.print-proposal #proposal-document thead{display:table-header-group}
+}
