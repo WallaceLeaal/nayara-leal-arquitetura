@@ -330,3 +330,43 @@ body:not(.studio) #quote-form button:disabled{opacity:.65;cursor:wait}
 #office .bell-item.is-late{border-left-color:#815443}
 #office .bell-item small{display:block;margin-top:4px;font-size:12px;font-weight:400}
 @media(max-width:640px){#office #bell-panel{position:fixed;top:90px;right:16px;left:16px;width:auto;max-height:65vh}}
+
+/* Identidade visual do escritório — Jost (SIL OFL 1.1), fontes locais. */
+@font-face{font-family:Jost;src:url("/fonts/jost-regular.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:Jost;src:url("/fonts/jost-bold.woff") format("woff");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:Jost;src:url("/fonts/jost-italic.woff") format("woff");font-weight:400;font-style:italic;font-display:swap}
+:root,body:not(.studio){--sans:Jost,"Century Gothic",Arial,sans-serif;--serif:var(--sans)}
+body:not(.studio){font-size:1.0625rem;line-height:1.6}
+body:not(.studio) :is(h1,h2,h3,dt){font-weight:400;letter-spacing:-.025em;line-height:1.12}
+body:not(.studio) .hero h1{letter-spacing:-.035em;line-height:1.08;font-size:clamp(2.65rem,4.8vw,5.1rem);overflow-wrap:anywhere}
+body:not(.studio) h2{letter-spacing:-.035em;line-height:1.12}
+body:not(.studio) .contact h2{font-size:clamp(2.75rem,6.1vw,6.65rem);line-height:1.05}
+body:not(.studio) .header .brand,.studio>.header .brand{color:#815443}
+body:not(.studio) .brand span,.studio .header .brand span{font-family:var(--sans);font-style:normal;font-weight:700;letter-spacing:-.025em;font-size:1.8rem}
+body:not(.studio) .brand small{font-size:.68rem;letter-spacing:.12em;font-weight:400}
+body:not(.studio) .header nav a{font-size:1rem;font-weight:400}
+body:not(.studio) blockquote{font-style:italic;letter-spacing:0}
+body:not(.studio) .project figcaption{font-size:1.25rem}
+body:not(.studio) :is(input,select,textarea,button){font-family:var(--sans)}
+/* Menu preto e acentos Mogno Brasileiro, com texto claro de alto contraste. */
+.studio:has(#office:not([hidden])){background:#f5f3ef;color:#272522}
+#office{--office-ink:#272522;--office-sub:#625b55;--office-border:#e3ded7;--office-green:#815443;font:16px/1.55 var(--sans)}
+#office .office-sidebar{background:#101010;color:#fff}
+#office .office-monogram{width:42px;height:42px;border-radius:8px;background:#815443;object-fit:contain}
+#office .office-brand{color:#fff;font-weight:700}
+#office .office-brand small{color:#d4d0cd;font-weight:400;letter-spacing:.035em;text-transform:none;font-size:.73rem}
+#office .nav-caption{color:#bdb8b4}
+#office .office-sidebar nav button{color:#efedeb}
+#office .office-sidebar nav button[aria-current="page"]{background:#815443;color:#fff;font-weight:700}
+#office .office-sidebar nav button:hover{background:#35312e}
+#office .office-sidebar nav button[aria-current="page"]:hover{background:#684335}
+#office .office-sidebar-foot a{color:#e7e4e0}
+#office .office-sidebar-foot button{background:#292725;color:#fff}
+#office .office-welcome{background:#ece3da;border-color:#dccdc0}
+#office .office-welcome h2{font:400 clamp(1.65rem,3vw,2.4rem)/1.2 var(--sans)}
+#office .kpi strong,#office #numbers strong{font:700 2rem/1.35 var(--sans)}
+#office #items button{font:700 1rem/1.4 var(--sans)}
+#office .office-link{background:#eee6de;color:#684335}
+#office #items button[aria-pressed=true],#office :is(#crm-list,.management-list) button[aria-pressed=true]{background:#efe6dc;border-color:#815443}
+#office :is(button,a,input,select,textarea):focus-visible{outline-color:#b28264}
+@media(max-width:640px){body:not(.studio) .hero h1{font-size:clamp(2.4rem,9vw,3.8rem)}body:not(.studio) .header .brand span{font-size:1.6rem}}
