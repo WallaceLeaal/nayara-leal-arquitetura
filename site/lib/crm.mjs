@@ -42,6 +42,7 @@ export function contactFields(input){
 export async function crmAction({route,post,request,url,actor,sql,list,db,now,json,fail}){
   if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito ao CRM.",403);
   if(!post){
+    if(route==="crm-pendencias")return json({newSite:(await sql("SELECT COUNT(*) AS n FROM crm_contacts WHERE source=\'site\' AND stage=\'novo\'").first()).n});
     if(route==="crm")return json({contacts:await list("SELECT * FROM crm_contacts ORDER BY updated_at DESC,id LIMIT 1000")});
     if(route==="crm-historico"){
       const id=url.searchParams.get("id")||"";
