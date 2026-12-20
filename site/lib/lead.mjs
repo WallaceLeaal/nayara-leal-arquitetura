@@ -1,7 +1,23 @@
 import {contactFields} from "./crm.mjs";
-import {allow} from "./input-policy.mjs";
+import {allow,emailPattern} from "./input-policy.mjs";
 
-export async function submitLead({request,env,sql,db,now,hash,json,fail,challenge,verifyChallenge}){
+// Notify only the explicitly configured office mailbox, without sending customer data.
+async function notifyOffice(env,sql,id,now){
+  const recipient=env.LEAD_NOTIFY_EMAIL;
+  if(!env.RESEND_API_KEY||!emailPattern.test(env.RESEND_FROM||"")||!emailPattern.test(recipient||""))return;
+  let detail;
+  try{
+    const response=await fetch("https://api.resend.com/emails",{
+      method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
+      headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({from:"Nayara Leal Arquitetura <"+env.RESEND_FROM+">",to:[recipient],subject:"Novo pedido de orçamento · Nayara Leal Arquitetura",text:"Você recebeu uma nova solicitação de orçamento pelo site. Abra a área privada do escritório e consulte CRM e clientes → Novo contato. Por segurança, os dados do cliente ficam apenas no painel."})
+    });
+    detail=response.ok?"Aviso por e-mail aceito pelo Resend.":"Falha no aviso por e-mail. Consulte o contato no CRM.";
+  }catch{detail="Falha no aviso por e-mail. Consulte o contato no CRM."}
+  await sql("INSERT INTO crm_history(contact,at,actor,kind,detail) SELECT id,?,'Sistema','nota',? FROM crm_contacts WHERE id=?",now,detail,id).run();
+}
+
+export async function submitLead({request,env,sql,db,now,hash,json,fail,challenge,verifyChallenge,waitUntil}){
   if(challenge&&!await verifyChallenge(env,request,"orcamento"))return fail("Conclua a verificação de segurança.",403);
   const body=await request.json();
   if(body.website)return json(true); // honeypot: no contact stored
@@ -23,5 +39,6 @@ export async function submitLead({request,env,sql,db,now,hash,json,fail,challeng
     sql("INSERT INTO crm_history(contact,at,actor,kind,detail) SELECT id,?,'Site público','nota',? FROM crm_contacts WHERE id=?",now,body.message.trim(),id)
   ]);
   if(!created.meta.changes&&!(await sql("SELECT id FROM crm_contacts WHERE source='site' AND created_at>? AND ((email<>'' AND email=?) OR (phone<>'' AND phone=?))",now-86400,fields[1],fields[2]).first()))return fail("Não foi possível receber sua solicitação agora. Use o WhatsApp.",503);
+  if(created.meta.changes && typeof waitUntil==="function")waitUntil(notifyOffice(env,sql,id,now).catch(()=>console.error("Falha no registro do aviso de orçamento.")));
   return json(true);
 }
