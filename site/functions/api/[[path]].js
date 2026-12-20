@@ -8,6 +8,8 @@ import {ensureOwner, normalize, teamAction, teamSchema} from "../../lib/team.mjs
 import {allow, recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
 
 const ddl = [
+  "CREATE TABLE IF NOT EXISTS site_content(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS site_media(slot TEXT PRIMARY KEY CHECK(slot IN ('banner','portrait','logo')), alt TEXT NOT NULL, data BLOB NOT NULL)",
   ...recoverySchema,
   ...securitySchema,
   "CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, verifier TEXT)",
@@ -72,6 +74,15 @@ export async function onRequest({request,env,waitUntil}) {
       await sql("INSERT INTO counts VALUES(?,?,1) ON CONFLICT(day,kind) DO UPDATE SET n=n+1",day,kind).run();
       return json(true);
     }
+    if(!post && route==="site-conteudo") {
+      const row=await sql("SELECT value FROM site_content WHERE id=1").first();
+      return json({content:row?JSON.parse(row.value):{},media:await list("SELECT slot,alt FROM site_media ORDER BY slot")});
+    }
+    if(!post && /^site-imagem\/(banner|portrait|logo)$/.test(route)){
+      const photo=await sql("SELECT data FROM site_media WHERE slot=?",route.split("/")[1]).first();
+      if(!photo)return fail("Imagem indisponível.",404);
+      return new Response(new Uint8Array(photo.data),{headers:{"Content-Type":"image/webp","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    }
     if(!post && route==="acervo") {
       const entries=await list("SELECT e.*,COALESCE(v.featured,1) AS featured FROM entries e LEFT JOIN project_presentation v ON v.entry=e.id WHERE e.published=1 ORDER BY e.id DESC");
       const photos=await list("SELECT p.id,p.entry,p.alt FROM photos p JOIN entries e ON e.id=p.entry LEFT JOIN project_presentation v ON v.entry=e.id WHERE e.published=1 ORDER BY CASE WHEN p.id=v.cover THEN 0 ELSE 1 END,p.id");
@@ -94,7 +105,7 @@ export async function onRequest({request,env,waitUntil}) {
     }
     if(route==="ativar") return fail("Cadastro público indisponível.",403);
     if(!ready && (post || !route.startsWith("foto/"))) return fail("Acesso do escritório ainda não configurado.",503);
-    if(post && route!=="foto"){
+    if(post && !["foto","site-imagem"].includes(route)){
       const bytes=await readLimited(request,8192);
       if(!bytes) return fail("Pedido muito grande.",413);
       let body;
@@ -185,6 +196,37 @@ export async function onRequest({request,env,waitUntil}) {
       return json(true,200,cookie("",0));
     }
     if(editor && !["salvar","foto"].includes(route)) return fail("Seu perfil permite apenas preparar rascunhos de projetos.",403);
+    if(route==="site-imagem"){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
+      const slot=url.searchParams.get("slot"),alt=clean(url.searchParams.get("alt"),180);
+      if(!["banner","portrait","logo"].includes(slot)||!alt)return fail("Escolha a imagem e descreva seu conteúdo.");
+      const bytes=await readLimited(request,LEGACY_MAX);
+      const image=bytes&&unpackPhoto(bytes,false);
+      if(!image)return fail("Imagem WebP inválida ou acima do limite.");
+      await db.batch([sql("INSERT INTO site_media(slot,alt,data) VALUES(?,?,?) ON CONFLICT(slot) DO UPDATE SET alt=excluded.alt,data=excluded.data",slot,alt,image.full.buffer),audit("Imagem do site",slot)]);
+      return json(true);
+    }
+    if(route==="site-restaurar-imagem"){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
+      const {slot}=await request.json();
+      if(!["banner","portrait","logo"].includes(slot))return fail("Imagem inválida.");
+      await db.batch([sql("DELETE FROM site_media WHERE slot=?",slot),audit("Restauração de imagem",slot)]);
+      return json(true);
+    }
+    if(route==="site-conteudo"){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
+      const input=await request.json(),content={};
+      const limits={"headline":120,"intro":300,"about1":650,"about2":650,"quote":220,"service1title":60,"service1text":230,"service2title":60,"service2text":230,"service3title":60,"service3text":230,"service4title":60,"service4text":230,"whatsapp":13,"instagram":30,"email":254};
+      for(const [key,max] of Object.entries(limits)){
+        if(typeof input[key]!=="string"||input[key].length>max)return fail("Confira o tamanho dos campos.");
+        const value=input[key].trim();if(value)content[key]=value;
+      }
+      if(content.whatsapp&&!/^55[1-9]\d9\d{8}$/.test(content.whatsapp))return fail("WhatsApp: use 55 + DDD + celular, somente números.");
+      if(content.instagram&&!/^[a-zA-Z0-9._]{1,30}$/.test(content.instagram))return fail("Instagram: informe apenas o usuário.");
+      if(content.email&&!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(content.email))return fail("E-mail inválido.");
+      await db.batch([sql("INSERT INTO site_content(id,value) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",JSON.stringify(content)),audit("Personalização do site","conteúdo")]);
+      return json(true);
+    }
     if(route==="foto") {
       const entry=Number(url.searchParams.get("id"));
       const alt=clean(url.searchParams.get("alt"),180);
