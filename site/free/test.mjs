@@ -47,7 +47,7 @@ try {
     assert.deepEqual(await page.locator(".steps h3").allTextContents(),["Entender","Estruturar","Visualizar","Materializar"]);
     assert.ok(await page.evaluate(() => Boolean(document.querySelector("#projetos").compareDocumentPosition(document.querySelector("#sobre")) & Node.DOCUMENT_POSITION_FOLLOWING)), "Projetos devem aparecer antes da apresentação");
     assert.equal(await page.locator(".project img").first().evaluate(img=>getComputedStyle(img).objectFit),"contain");
-    assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).getPropertyValue("--wine").trim()),"#33443a");
+    assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).getPropertyValue("--wine").trim()),"#815443");
     assert.equal(await page.locator('a[href^="https://wa.me/5511999990000"]').count(),1);
     assert.ok(await page.locator('a[href*="instagram.com/arquitetanayaraleal"]').count());
     if (width < 640) await page.getByText("Menu",{exact:true}).click();
@@ -135,6 +135,7 @@ try {
   await visitor.locator("#quote-form [name=consent]").check();
   await visitor.locator("#quote-form button").click();
   await visitor.getByText(/Solicitação recebida/).waitFor();
+  assert.equal((await visitor.request.get(url+"/api/crm-pendencias")).status(),401);
   assert.equal((await visitor.request.get(url+"/api/financeiro")).status(),401);
   assert.equal((await visitor.request.get(url+"/api/obras")).status(),401);
   await go("#publish");
@@ -155,7 +156,11 @@ try {
   await Promise.all([visitor.waitForResponse(r=>r.url().includes("tipo=whatsapp")),visitor.locator('a[href*="wa.me"]').click()]);
   await page.reload();
   await page.locator("#numbers strong").first().waitFor();
-  await go("#nav-crm");
+  await page.getByRole("button",{name:"Orçamentos pendentes: 1",exact:true}).waitFor();
+  await go("#lead-notifications");
+  await page.locator("#crm-list button").filter({hasText:"Lead de teste"}).waitFor();
+  assert.equal(await page.locator("#crm-filter").inputValue(),"novo");
+  assert.equal(await page.locator("#crm-source-filter").inputValue(),"site");
   await page.locator("#crm-list button").filter({hasText:"Lead de teste"}).click();
   await page.locator("#crm-history").getByText("Gostaria de um projeto de arquitetura.",{exact:true}).waitFor();
   await go("#nav-works");
