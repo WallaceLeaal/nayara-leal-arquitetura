@@ -40,14 +40,14 @@ function wireGallery(dialog,photos) {
 }
 wireGallery(document.querySelector("dialog"),[...document.querySelectorAll(".zoom")]);
 
-let setHeroHighlights=()=>{};
+let setHeroHighlights=()=>{},setDefaultBanner=()=>{};
 const slides=document.querySelector(".slides");
 if(slides){
   const photo=document.querySelector(".hero-image img");
   const source=document.querySelector(".hero-image source");
   const mobile=source.srcset;
   let choices=[[photo.src,photo.alt,mobile],...JSON.parse(slides.dataset.photos)];
-  let i=0;
+  let i=0,hasHighlights=false;
   function step(d){
     i=(i+d+choices.length)%choices.length;
     source.srcset=choices[i][2]||choices[i][0];
@@ -62,8 +62,13 @@ if(slides){
   step(0);
   setHeroHighlights=hero=>{
     if(!Array.isArray(hero)||!hero.length)return;
+    hasHighlights=true;
     choices=hero.map(h=>["/api/foto/"+h.photo,h.alt,"/api/foto/"+h.photo+"?mini=1"]);
     i=0;slides.hidden=choices.length<2;step(0);
+  };
+  setDefaultBanner=media=>{
+    if(hasHighlights)return;
+    choices=[["/api/site-imagem/banner",media.alt]];i=0;slides.hidden=true;step(0);
   };
 }
 if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
@@ -194,6 +199,40 @@ async function catalogue(){
   updateProjectFilter();
 }
 catalogue().catch(()=>{});
+async function siteContent(){
+  const response=await fetch("/api/site-conteudo",{credentials:"omit"});
+  if(!response.ok)return;
+  const {content,media}=await response.json();
+  const selectors={headline:"#hero-title",intro:".hero-content>p",about1:".about-copy>p:not(.label):nth-of-type(2)",about2:".about-copy>p:not(.label):nth-of-type(3)",quote:".about-copy blockquote"};
+  for(let i=1;i<=4;i++){
+    selectors["service"+i+"title"]=".service-list>div:nth-child("+i+") dt";
+    selectors["service"+i+"text"]=".service-list>div:nth-child("+i+") dd";
+  }
+  for(const [key,selector] of Object.entries(selectors)){
+    const el=document.querySelector(selector);if(el&&content[key])el.textContent=content[key];
+  }
+  if(content.whatsapp)for(const a of document.querySelectorAll('[data-contact="whatsapp"]')){
+    a.href="https://wa.me/"+content.whatsapp+"?text="+encodeURIComponent("Olá, Nayara! Gostaria de conversar sobre um projeto.");a.hidden=false;
+  }
+  if(content.instagram)for(const a of document.querySelectorAll('[data-contact^="instagram"]')){
+    a.href="https://www.instagram.com/"+encodeURIComponent(content.instagram)+"/";
+    if(a.dataset.contact==="instagram-footer")a.textContent="@"+content.instagram;
+  }
+  if(content.email)for(const a of document.querySelectorAll('[data-contact="email"]')){
+    a.href="mailto:"+encodeURIComponent(content.email).replace("%40","@");a.hidden=false;
+  }
+  for(const m of media){
+    if(m.slot==="banner")setDefaultBanner(m);
+    if(m.slot==="portrait"){
+      const img=document.querySelector(".portrait img");if(img){img.src="/api/site-imagem/portrait";img.alt=m.alt;}
+    }
+    if(m.slot==="logo")for(const brand of document.querySelectorAll(".brand")){
+      const logo=new Image();logo.src="/api/site-imagem/logo";logo.alt="Nayara Leal Arquitetura e Interiores";logo.className="site-logo";
+      logo.onload=()=>brand.replaceChildren(logo);
+    }
+  }
+}
+siteContent().catch(()=>{});
 
 async function publicProject(){
   const root=document.querySelector("#public-project");
