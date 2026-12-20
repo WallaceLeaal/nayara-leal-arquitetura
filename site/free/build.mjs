@@ -21,6 +21,10 @@ for (const weight of ["regular","bold","italic"]) {
   await save("fonts/jost-"+weight+".woff",Buffer.from((await read("free/fonts/jost-"+weight+".woff.b64")).trim(),"base64"));
 }
 await copyFile("free/fonts/OFL-Jost.txt",output+"/fonts/OFL-Jost.txt");
+for (const style of ["regular","italic"]) {
+  await save("fonts/bodoni-moda-"+style+".woff",Buffer.from((await read("free/fonts/bodoni-moda-"+style+".woff.b64")).trim(),"base64"));
+}
+await copyFile("free/fonts/OFL-Bodoni-Moda.txt",output+"/fonts/OFL-Bodoni-Moda.txt");
 await copyFile("free/favicon.svg",output+"/favicon.svg");
 for(const [size,name] of [[32,"favicon-32.png"],[180,"apple-touch-icon.png"]]){
   await sharp("free/favicon.svg").resize(size,size).png().toFile(output+"/"+name);
