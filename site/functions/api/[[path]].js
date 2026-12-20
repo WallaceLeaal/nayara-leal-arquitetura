@@ -8,6 +8,8 @@ import {ensureOwner, normalize, teamAction, teamSchema} from "../../lib/team.mjs
 import {allow, recover, recoverySchema, recoveryOrigin} from "../../lib/recovery.mjs";
 
 const ddl = [
+  "CREATE TABLE IF NOT EXISTS office_proposals(id TEXT PRIMARY KEY,client TEXT NOT NULL,client_name TEXT NOT NULL,title TEXT NOT NULL,services TEXT NOT NULL,total_cents INTEGER NOT NULL,conditions TEXT NOT NULL,delivery TEXT NOT NULL,valid_until TEXT NOT NULL,status TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS office_proposals_updated ON office_proposals(updated_at)",
   "CREATE TABLE IF NOT EXISTS office_appointments(id TEXT PRIMARY KEY,title TEXT NOT NULL,day TEXT NOT NULL,time TEXT NOT NULL,notes TEXT NOT NULL,done INTEGER NOT NULL CHECK(done IN (0,1)))",
   "CREATE INDEX IF NOT EXISTS office_appointments_day ON office_appointments(day)",
   "CREATE TABLE IF NOT EXISTS site_content(id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)",
@@ -18,6 +20,7 @@ const ddl = [
   "CREATE TABLE IF NOT EXISTS counts(day TEXT, kind TEXT, n INTEGER, PRIMARY KEY(day,kind))",
   ...teamSchema,
   ...crmSchema,
+  "CREATE TRIGGER IF NOT EXISTS proposal_unlink_client AFTER DELETE ON crm_contacts BEGIN UPDATE office_proposals SET client='' WHERE client=OLD.id; END",
   ...operationsSchema,
   "CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, detail TEXT, link TEXT, published INTEGER DEFAULT 0, category TEXT NOT NULL DEFAULT 'outros')",
   "CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY AUTOINCREMENT, entry INTEGER, alt TEXT, data BLOB)",
@@ -196,6 +199,34 @@ export async function onRequest({request,env,waitUntil}) {
         SELECT 'appointment',id,title,day,'',1 FROM office_appointments WHERE done=0 AND day<=?
       ) SELECT kind,id,title,due,target,COUNT(*) OVER() AS total FROM pending ORDER BY CASE WHEN due<>'' AND due<? THEN 0 WHEN kind='lead' THEN 1 ELSE 2 END,due,priority,id LIMIT 50`,until,until,until,until,until,today);
       return json({total:rows[0]?.total||0,items:rows.map(({total,...item})=>item)});
+    }
+    if(["propostas","propostas-salvar","propostas-excluir"].includes(route)){
+      if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito às propostas.",403);
+      if(!post&&route==="propostas"){
+        const rows=await list("SELECT * FROM office_proposals ORDER BY updated_at DESC,id LIMIT 500");
+        return json({proposals:rows.map(p=>({...p,services:JSON.parse(p.services)}))});
+      }
+      if(!post||route==="propostas")return fail("Método inválido.",405);
+      const input=await request.json(),id=input.id||crypto.randomUUID();
+      const idValid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+      if(!idValid(id))return fail("Proposta inválida.");
+      if(route==="propostas-excluir"){
+        const [removed]=await db.batch([sql("DELETE FROM office_proposals WHERE id=?",id),sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,?,? WHERE changes()=1",now,actor.email,"Exclusão de proposta",id)]);
+        return removed.meta.changes?json(true):fail("Proposta não encontrada.",404);
+      }
+      const {client,client_name,title,services,conditions,delivery,valid_until,status}=input;
+      const valid=(v,max,required=false)=>typeof v==="string"&&v.length<=max&&(!required||!!v.trim());
+      const validDate=v=>valid(v,10,true)&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>="1900-01-01"&&v<="2100-12-31"&&!Number.isNaN(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
+      if(!valid(client,36)||client&&!idValid(client)||!valid(client_name,110,true)||!valid(title,110,true)||!valid(conditions,700,true)||!valid(delivery,180,true)||!validDate(valid_until)||!["rascunho","enviada","aceita","recusada"].includes(status)||!Array.isArray(services)||!services.length||services.length>20)return fail("Confira todos os campos da proposta.");
+      if(services.some(s=>!s||!valid(s.description,150,true)||!Number.isSafeInteger(s.amount_cents)||s.amount_cents<0||s.amount_cents>10000000000))return fail("Confira descrição e valor dos serviços.");
+      const linked=client?await sql("SELECT name FROM crm_contacts WHERE id=?",client).first():null;
+      if(client&&!linked)return fail("Cliente não encontrado no CRM.",404);
+      const items=services.map(s=>({description:s.description.trim(),amount_cents:s.amount_cents})),sum=items.reduce((n,s)=>n+s.amount_cents,0);
+      if(sum<=0||sum>10000000000)return fail("Informe um total de proposta válido.");
+      const values=[client,linked?.name||client_name.trim(),title.trim(),JSON.stringify(items),sum,conditions.trim(),delivery.trim(),valid_until,status];
+      const q=input.id?sql("UPDATE office_proposals SET client=?,client_name=?,title=?,services=?,total_cents=?,conditions=?,delivery=?,valid_until=?,status=?,updated_at=? WHERE id=?",...values,now,id):sql("INSERT INTO office_proposals SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM office_proposals)<500",id,...values,now,now);
+      const [saved]=await db.batch([q,sql("INSERT INTO access_events(at,actor,action,target) SELECT ?,?,?,? WHERE changes()=1",now,actor.email,input.id?"Edição de proposta":"Criação de proposta",id)]);
+      return saved.meta.changes?json({id}):fail("Proposta indisponível ou limite atingido.",409);
     }
     if(route==="agenda"||route==="agenda-salvar"||route==="agenda-excluir"){
       if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito.",403);
