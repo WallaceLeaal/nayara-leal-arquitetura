@@ -167,8 +167,8 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 
 /* Public portfolio — editorial architecture identity. The office keeps its own tokens. */
 body:not(.studio) {
-  --paper:#f6f4ef; --sand:#e9e5dc; --ink:#222925; --muted:#525b55;
-  --wine:#33443a; --line:#c9cec4; --accent:#a9906d;
+  --paper:#f6f4ef; --sand:#eee6dc; --ink:#2c2420; --muted:#62534b;
+  --wine:#815443; --line:#d2c0b3; --accent:#a9906d; --mogno-dark:#58382d;
   --serif: "Baskerville", "Palatino Linotype", "Book Antiqua", Georgia, serif;
   font-size: 1rem;
 }
@@ -180,20 +180,20 @@ body:not(.studio) .brand small {font-size:.64rem;font-weight:600;letter-spacing:
 body:not(.studio) .header nav {gap:clamp(.65rem,2.1vw,2rem)}
 body:not(.studio) .header nav a {font-weight:500;font-size:.9rem}
 body:not(.studio) .header .nav-contact {background:var(--wine);color:white;border:1px solid var(--wine);padding-inline:1.35rem}
-body:not(.studio) .header .nav-contact:hover {background:#24372b}
-body:not(.studio) .hero {display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);min-height:clamp(34rem,78svh,52rem);align-items:stretch;background:#26352d;color:#faf7ef}
+body:not(.studio) .header .nav-contact:hover {background:var(--mogno-dark)}
+body:not(.studio) .hero {display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);min-height:clamp(34rem,78svh,52rem);align-items:stretch;background:var(--wine);color:#faf7ef}
 body:not(.studio) .hero::after {content:none}
 body:not(.studio) .hero-image {grid-column:2;grid-row:1;position:relative;height:100%;min-width:0;z-index:0}
 body:not(.studio) .hero-image img {object-fit:cover;object-position:50% 56%}
 body:not(.studio) .hero-content {grid-column:1;grid-row:1;align-self:center;min-width:0;padding:clamp(2rem,4.2vw,5.5rem);max-width:none}
 body:not(.studio) .hero h1 {font-size:clamp(3rem,5.15vw,5.8rem);line-height:1.01;letter-spacing:-.055em}
-body:not(.studio) .hero .overline {color:#e0d4be;letter-spacing:.15em;font-size:.72rem;margin-bottom:1.8rem}
+body:not(.studio) .hero .overline {color:#f4e4d5;letter-spacing:.15em;font-size:.72rem;margin-bottom:1.8rem}
 body:not(.studio) .hero p {max-width:34ch;color:#f1eee5;margin:1.65rem 0 2rem}
-body:not(.studio) .hero .button {color:#25382d;background:#f4f0e4;border:1px solid #f4f0e4;font-weight:600;min-height:3.25rem;transition:background .2s,color .2s}
+body:not(.studio) .hero .button {color:var(--mogno-dark);background:#f4f0e4;border:1px solid #f4f0e4;font-weight:600;min-height:3.25rem;transition:background .2s,color .2s}
 body:not(.studio) .hero .button:hover {background:#e4dac4;transform:none}
-body:not(.studio) .slides {z-index:2;top:auto;right:1.25rem;bottom:1.25rem;background:#26352de8;gap:.35rem;border:1px solid #f6f4ef80;backdrop-filter:none}
-body:not(.studio) .slides button:hover {background:#505e53}
-body:not(.studio) .categories {background:#ebe9e1;color:#33443a;padding-inline:clamp(1rem,4vw,4.5rem);font-size:.76rem;letter-spacing:.09em}
+body:not(.studio) .slides {z-index:2;top:auto;right:1.25rem;bottom:1.25rem;background:#58382de8;gap:.35rem;border:1px solid #f6f4ef80;backdrop-filter:none}
+body:not(.studio) .slides button:hover {background:#6f4839}
+body:not(.studio) .categories {background:#eee6dc;color:var(--wine);padding-inline:clamp(1rem,4vw,4.5rem);font-size:.76rem;letter-spacing:.09em}
 body:not(.studio) .categories li {padding:1.3rem .4rem}
 body:not(.studio) .portfolio {border-top:0;padding-block:clamp(3.75rem,7vw,7rem)}
 body:not(.studio) .portfolio-heading {align-items:flex-end;margin-bottom:clamp(1.75rem,3vw,3rem)}
@@ -201,7 +201,7 @@ body:not(.studio) .portfolio-heading h2 {max-width:16ch}
 body:not(.studio) .project-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:clamp(1.25rem,2.6vw,2.6rem)}
 body:not(.studio) .project:first-child {grid-row:auto}
 body:not(.studio) .project {min-width:0;display:block;align-self:stretch;overflow-wrap:anywhere}
-body:not(.studio) .project img,body:not(.studio) .project:first-child img {aspect-ratio:16/10;object-fit:contain;object-position:center;background:#e6e3db}
+body:not(.studio) .project img,body:not(.studio) .project:first-child img {aspect-ratio:16/10;object-fit:contain;object-position:center;background:#ebe3d9}
 body:not(.studio) .project figcaption {display:grid;gap:.4rem;padding:.9rem 0 1rem;border-bottom:1px solid var(--line);font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.2}
 body:not(.studio) .project figcaption span {font-size:.7rem;font-weight:650;letter-spacing:.1em;text-transform:uppercase}
 body:not(.studio) .project.remote {font:clamp(1.25rem,2vw,1.65rem)/1.2 var(--serif);border-bottom:1px solid var(--line);padding-bottom:1rem}
@@ -212,20 +212,20 @@ body:not(.studio) .portrait {max-width:32rem;margin-inline:auto}
 body:not(.studio) .portrait img {aspect-ratio:4/5;object-position:center 54%}
 body:not(.studio) .label {font-size:.72rem;font-weight:650;letter-spacing:.14em}
 body:not(.studio) blockquote {border-left-color:#9d886a;color:var(--wine);line-height:1.25;margin-top:2rem}
-body:not(.studio) .services {background:#26352d;color:#f6f4ef;padding-block:clamp(3.5rem,7vw,6.5rem)}
+body:not(.studio) .services {background:var(--mogno-dark);color:#f6f4ef;padding-block:clamp(3.5rem,7vw,6.5rem)}
 body:not(.studio) .service-list {gap:1.5rem 2rem;margin-top:2.75rem}
-body:not(.studio) .service-list > div {border-top:1px solid #9caa98;padding-top:1.4rem}
+body:not(.studio) .service-list > div {border-top:1px solid #cbb3a0;padding-top:1.4rem}
 body:not(.studio) .service-list dt {color:#f4eddf}
-body:not(.studio) .service-list dd {color:#e1e4db}
+body:not(.studio) .service-list dd {color:#f1eee5}
 body:not(.studio) .method {padding-block:clamp(3.25rem,7vw,6.5rem)}
-body:not(.studio) .solar {background:#e6e8df;padding-block:clamp(3rem,6vw,5.5rem)}
+body:not(.studio) .solar {background:#eee6dc;padding-block:clamp(3rem,6vw,5.5rem)}
 body:not(.studio) .solar input {accent-color:var(--wine)}
 body:not(.studio) .location,body:not(.studio) .partners {padding-block:clamp(3rem,6vw,5.5rem)}
-body:not(.studio) .contact,body:not(.studio) .footer {background:#26352d;color:#f6f4ef}
+body:not(.studio) .contact,body:not(.studio) .footer {background:var(--mogno-dark);color:#f6f4ef}
 body:not(.studio) .contact h2 {font-size:clamp(3rem,6.7vw,7.1rem);line-height:1}
-body:not(.studio) .contact .button {color:#26352d;background:#f6f4ef}
+body:not(.studio) .contact .button {color:var(--mogno-dark);background:#f6f4ef}
 body:not(.studio) .contact .button:hover {background:#e4dac4}
-body:not(.studio) .footer-inner {border-color:#7b8a79;padding-block:1.7rem}
+body:not(.studio) .footer-inner {border-color:#c0a18f;padding-block:1.7rem}
 body:not(.studio) .footer-inner > a:not(.brand) {font-size:.84rem}
 body:not(.studio) .portfolio-detail {gap:1.8rem}
 body:not(.studio) .portfolio-detail .zoom img {max-height:80svh;object-fit:contain}
@@ -277,7 +277,7 @@ body:not(.studio) #public-gallery{display:grid;grid-template-columns:repeat(2,mi
 body:not(.studio) #public-gallery .zoom:first-child{grid-column:1/-1}
 body:not(.studio) #public-gallery img{width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--sand)}
 body:not(.studio) #public-gallery .zoom:first-child img{aspect-ratio:auto;max-height:80svh}
-body:not(.studio) dialog:has(img){width:min(98vw,110rem);max-height:96svh;max-width:98vw;background:#1e2521;color:#f6f4ef}
+body:not(.studio) dialog:has(img){width:min(98vw,110rem);max-height:96svh;max-width:98vw;background:#2c2420;color:#f6f4ef}
 body:not(.studio) dialog img{max-height:78svh;width:100%;object-fit:contain}
 body:not(.studio) dialog button{min-width:44px}
 body:not(.studio) .quote-page{max-width:60rem;margin-inline:auto}
@@ -285,7 +285,7 @@ body:not(.studio) .quote-page>p{max-width:65ch;margin-block:1rem}
 body:not(.studio) #quote-form{display:grid;gap:1rem;margin-top:2rem}
 body:not(.studio) .quote-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 body:not(.studio) #quote-form label{display:grid;gap:.5rem;font-size:.95rem}
-body:not(.studio) #quote-form :is(input:not([type=checkbox]),textarea){font:inherit;border:1px solid #889489;padding:.8rem;background:#fff;color:var(--ink);width:100%;min-width:0}
+body:not(.studio) #quote-form :is(input:not([type=checkbox]),textarea){font:inherit;border:1px solid #9c8170;padding:.8rem;background:#fff;color:var(--ink);width:100%;min-width:0}
 body:not(.studio) #quote-form .quote-consent{display:block;max-width:65ch}
 body:not(.studio) #quote-form .quote-consent input{accent-color:var(--wine);margin-right:.5rem;width:1.2rem;height:1.2rem;vertical-align:middle}
 body:not(.studio) #quote-form button{border:1px solid var(--wine);background:var(--wine);color:var(--paper);justify-self:start;cursor:pointer}
