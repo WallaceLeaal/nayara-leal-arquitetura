@@ -88,8 +88,8 @@ try {
   await testCrm(page);
   assert.equal(await api("ativar",{code,password:crypto.randomUUID()}),403);
   await go("#nav-projects");
-  await page.fill("[name=title]","Casa teste");
-  await page.selectOption("[name=category]","comercial");
+  await page.fill("#entry [name=title]","Casa teste");
+  await page.selectOption("#entry [name=category]","comercial");
   await page.locator("#media").waitFor();
   const wide=await page.evaluate(()=>{
     const canvas=document.createElement("canvas");canvas.width=4000;canvas.height=2000;
@@ -104,7 +104,7 @@ try {
   await page.locator("#pending-photos [name=alt]").nth(1).fill("Segunda foto");
   await go("#save");
   await page.locator("#pictures img").nth(1).waitFor();
-  assert.equal(await page.locator("[name=category]").inputValue(),"comercial");
+  assert.equal(await page.locator("#entry [name=category]").inputValue(),"comercial");
   const visitor=await browser.newPage();
   visitor.setDefaultTimeout(4500);
   assert.equal((await visitor.request.get(url+"/api/foto/1")).status(),404);
@@ -119,7 +119,7 @@ try {
   await visitor.getByRole("button",{name:"Comercial",exact:true}).click();
   assert.equal(await visitor.locator(".project:visible").count(),1);
   await visitor.locator(".remote").click();
-  await visitor.waitForURL("**/projeto?id=*");
+  await visitor.waitForURL(url=>url.pathname==="/projeto"&&url.searchParams.has("id"));
   await visitor.getByRole("heading",{name:"Casa teste"}).waitFor();
   const publicId=new URL(visitor.url()).searchParams.get("id");
   await visitor.locator("#public-gallery .zoom").nth(1).click();
@@ -144,7 +144,7 @@ try {
   await visitor.goto(url);
   await go("#nav-partners");
   await go("#add");
-  await page.fill("[name=title]","Parceiro de teste");
+  await page.fill("#entry [name=title]","Parceiro de teste");
   await go("#save");
   await page.locator("#publish").waitFor();
   await go("#publish");
