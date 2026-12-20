@@ -99,7 +99,7 @@ export async function onRequest({request,env,waitUntil}) {
     }
     if(post && route==="orcamento"){
       if(!ready)return fail("Formulário indisponível. Use o WhatsApp.",503);
-      return await submitLead({request,env,sql,db,now,hash,json,fail,challenge,verifyChallenge});
+      return await submitLead({request,env,sql,db,now,hash,json,fail,challenge,verifyChallenge,waitUntil});
     }
     if(post && challenge && ["login","recuperar-senha"].includes(route) && !await verifyChallenge(env,request,route))
       return fail("Repita a verificação de segurança.",403);
