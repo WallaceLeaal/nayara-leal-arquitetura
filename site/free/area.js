@@ -3,6 +3,7 @@ let data, selected, recoveryEnabled = false;
 let view="overview", pending=[], busy=false;
 let crmContacts=null, crmId=null, crmEpoch=0;
 let checkingLeads=false;
+let cmsEpoch=0,cmsDirty=false;
 let inviting=false, mfa=false, sealed="", siteKey="", widget;
 function clearEnrollment(){
   sealed="";
@@ -130,6 +131,8 @@ function signedOut() {
   $("login").reset();
   $("office").hidden=true;
   data=null;
+  cmsEpoch++;cmsDirty=false;$("cms-form").reset();$("customize").hidden=true;
+  for(const form of document.querySelectorAll(".cms-media-form")){form.reset();form.querySelector("[data-preview]").replaceChildren();form.querySelector("[data-preview]").hidden=true;}
   crmContacts=null;crmId=null;crmEpoch++;
   $("lead-notifications").hidden=true;$("lead-count").textContent="—";
   clearOperations();
@@ -251,13 +254,16 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",crm:"CRM e clientes",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",team:"Equipe e acessos"};
-function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))}
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
+function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))&&(!cmsDirty||confirm("Descartar as alterações de texto não salvas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize"].includes(next)&&data.actor.role==="editor"))next="overview";
   if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value=""}}
+  if(view!==next){cmsEpoch++;cmsDirty=false;}
   view=next;
+  $("customize").hidden=next!=="customize";
+  if(next==="customize")loadCms().catch(error=>{$("notice").textContent=error.message});
   $("view-title").textContent=viewTitles[next];
   $("overview").hidden=next!=="overview";
   $("crm").hidden=next!=="crm";
@@ -371,6 +377,52 @@ $("presentation-form").onsubmit=run(async()=>{
     busy=false;await refresh(id);$("notice").textContent="Apresentação salva.";
   }finally{busy=false}
 });
+async function loadCms(){
+  const epoch=++cmsEpoch;
+  const state=await request("site-conteudo");
+  if(epoch!==cmsEpoch||view!=="customize"||!data)return;
+  const form=$("cms-form");
+  if(!cmsDirty){form.reset();for(const field of form.elements)if(field.name)field.value=state.content[field.name.slice(4)]||"";}
+  for(const mediaForm of document.querySelectorAll(".cms-media-form")){
+    const slot=mediaForm.dataset.slot,media=state.media.find(m=>m.slot===slot);
+    const preview=mediaForm.querySelector("[data-preview]");preview.replaceChildren();preview.hidden=!media;
+    mediaForm.querySelector("[data-restore]").hidden=!media;
+    mediaForm.reset();
+    if(media){const img=new Image();img.src="/api/site-imagem/"+slot+"?v="+Date.now();img.alt=media.alt;preview.append(img);mediaForm.elements.cmsalt.value=media.alt;}
+  }
+}
+$("cms-form").oninput=()=>{cmsDirty=true};
+$("cms-form").onsubmit=run(async()=>{
+  if(busy)return;busy=true;
+  try{await request("site-conteudo",Object.fromEntries([...new FormData($("cms-form"))].map(([k,v])=>[k.slice(4),v])));cmsDirty=false;await loadCms();$("notice").textContent="Conteúdo do site salvo.";}finally{busy=false}
+});
+$("cms-reset").onclick=run(async()=>{
+  if(busy||!confirm("Restaurar todos os textos e contatos originais?"))return;
+  busy=true;
+  try{const fields=Object.fromEntries([...new FormData($("cms-form")).keys()].map(k=>[k.slice(4),""]));await request("site-conteudo",fields);cmsDirty=false;await loadCms();$("notice").textContent="Textos originais restaurados.";}finally{busy=false}
+});
+for(const form of document.querySelectorAll(".cms-media-form")){
+  const slot=form.dataset.slot;
+  form.onsubmit=run(async()=>{
+    if(busy)return;const file=form.elements.cmsfile.files[0],alt=form.elements.cmsalt.value.trim();
+    if(!file||!alt||file.size>15000000||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Selecione uma imagem válida de até 15 MB e descreva seu conteúdo.");
+    busy=true;
+    try{
+      const bitmap=await createImageBitmap(file);
+      try{
+        if(bitmap.width*bitmap.height>60000000)throw Error("Imagem acima de 60 megapixels.");
+        const result=await optimizePhoto(bitmap,slot==="logo"?600:1920,700000,[.94,.9,.86,.82]);
+        await request("site-imagem?slot="+slot+"&alt="+encodeURIComponent(alt),result.blob);
+      }finally{bitmap.close()}
+      await loadCms();$("notice").textContent="Imagem do site salva.";
+    }finally{busy=false}
+  });
+  form.querySelector("[data-restore]").onclick=run(async()=>{
+    if(busy||!confirm("Restaurar a imagem original?"))return;
+    busy=true;try{await request("site-restaurar-imagem",{slot});await loadCms();$("notice").textContent="Imagem original restaurada.";}finally{busy=false}
+  });
+}
+
 async function refresh(id){
   data=await request("painel");
   $("access").hidden=true;
@@ -382,7 +434,7 @@ async function refresh(id){
   $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
   $("crm-overview").hidden=editor;
   $("lead-notifications").hidden=editor;setLeadCount(null);
-  $("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
+  $("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
   if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
   if(!data)return;
   if(!editor){try{await loadOperations()}catch(error){ops=null;$("notice").textContent=error.message}}else clearOperations();
