@@ -40,7 +40,7 @@
   <div class="office-sidebar-foot"><a href="/">Abrir site público ↗</a><button id="exit" type="button">Sair da conta</button></div>
 </aside>
 <div class="office-main">
-<header class="office-top"><div><p class="office-eyebrow">Área de gestão</p><h1 id="view-title" tabindex="-1">Visão geral</h1></div><p id="identity"></p></header>
+<header class="office-top"><div><p class="office-eyebrow">Área de gestão</p><h1 id="view-title" tabindex="-1">Visão geral</h1></div><div class="office-top-actions"><button id="lead-notifications" type="button" hidden aria-label="Solicitações novas do site"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>Orçamentos</span><strong id="lead-count" aria-live="polite">—</strong></button><p id="identity"></p></div></header>
 <section id="overview" aria-label="Resumo do escritório">
 <div class="office-welcome"><div><p class="office-eyebrow">SEU ESCRITÓRIO</p><h2 id="welcome-name">Olá</h2><p>Acompanhe seus projetos e as atividades do portfólio.</p></div><button id="quick-new" type="button">+ Novo projeto</button></div>
 <div id="project-numbers" class="office-kpis"></div>
@@ -70,6 +70,7 @@
 <div class="office-panel office-list">
 <label>Buscar contatos<input id="crm-search" type="search" placeholder="Nome, cidade, telefone ou e-mail"></label>
 <label>Etapa<select id="crm-filter"><option value="">Todas as etapas</option><option value="novo">Novo contato</option><option value="atendimento">Em atendimento</option><option value="reuniao">Reunião agendada</option><option value="proposta">Proposta enviada</option><option value="negociacao">Em negociação</option><option value="fechado">Contrato fechado</option><option value="perdido">Perdido</option></select></label>
+<label>Origem<select id="crm-source-filter"><option value="">Todas as origens</option><option value="site">Somente solicitações do site</option></select></label>
 <p id="crm-list-count" class="office-muted" role="status"></p><div id="crm-list"></div></div>
 <div class="office-panel office-editor">
 <h2 id="crm-form-title">Novo contato</h2>
