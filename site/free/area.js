@@ -3,6 +3,7 @@ let data, selected, recoveryEnabled = false;
 let view="overview", pending=[], busy=false;
 let crmContacts=null, crmId=null, crmEpoch=0;
 let bellEpoch=0,bellState=null;
+let reportEpoch=0,reportData=null;
 let proposalEpoch=0,proposalItems=[],proposalId=null,proposalLoaded=false,proposalDirty=false;
 let agendaEpoch=0,agendaItems=[],agendaDay="",agendaId=null,agendaLoaded=false;
 let cmsEpoch=0,cmsDirty=false;
@@ -138,6 +139,7 @@ function signedOut() {
   crmContacts=null;crmId=null;crmEpoch++;
   $("lead-notifications").hidden=true;bellEpoch++;bellState=null;closeBell();renderBell();
   clearOperations();
+  reportEpoch++;reportData=null;$("report-document").hidden=true;$("reports").hidden=true;for(const k of ["report-finance-kpis","report-operation-kpis","report-details"])$(k).replaceChildren();document.body.classList.remove("print-report");
   proposalEpoch++;proposalItems=[];proposalId=null;proposalLoaded=false;proposalDirty=false;$("proposal-form").reset();$("proposal-list").replaceChildren();$("proposal-services").replaceChildren();$("proposal-document").replaceChildren();$("proposal-preview-panel").hidden=true;$("proposals").hidden=true;document.body.classList.remove("print-proposal");
   agendaEpoch++;agendaItems=[];agendaDay="";agendaId=null;agendaLoaded=false;$("agenda-form").reset();$("agenda-list").replaceChildren();$("agenda-grid").replaceChildren();$("agenda").hidden=true;
   for(const id of ["crm-list","crm-history","crm-numbers","crm-funnel"])$(id).replaceChildren();
@@ -258,15 +260,17 @@ function renderOverview(){
     row.append(button);$("recent-projects").append(row);
   }
 }
-const viewTitles={overview:"Visão geral",crm:"CRM e clientes",proposals:"Propostas comerciais",agenda:"Agenda",works:"Obras e cronogramas",finance:"Financeiro",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
+const viewTitles={overview:"Visão geral",crm:"CRM e clientes",proposals:"Propostas comerciais",agenda:"Agenda",works:"Obras e cronogramas",finance:"Financeiro",reports:"Relatórios",projects:"Projetos",partners:"Parceiros",audience:"Audiência",customize:"Personalização do site",team:"Equipe e acessos"};
 function discardPending(){return !busy&&(!pending.length||confirm("Descartar as fotos ainda não enviadas?"))&&(!cmsDirty||confirm("Descartar as alterações de texto não salvas?"))&&(!proposalDirty||confirm("Descartar as alterações da proposta não salvas?"))}
 function showView(next,focus=false){
   if(!data||busy)return;
-  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda","proposals"].includes(next)&&data.actor.role==="editor"))next="overview";
+  if((next==="team"&&data.actor.role!=="owner")||(["partners","audience","crm","works","finance","customize","agenda","proposals","reports"].includes(next)&&data.actor.role==="editor"))next="overview";
   if(view!==next){$("search-entries").value="";if(next==="crm"){crmSelect();$("crm-search").value="";$("crm-filter").value="";$("crm-source-filter").value=""}}
-  if(view!==next){cmsEpoch++;cmsDirty=false;agendaEpoch++;proposalEpoch++;proposalDirty=false;$("proposal-preview-panel").hidden=true;}
+  if(view!==next){cmsEpoch++;cmsDirty=false;agendaEpoch++;proposalEpoch++;reportEpoch++;proposalDirty=false;$("proposal-preview-panel").hidden=true;}
   view=next;
   closeBell();
+  $("reports").hidden=next!=="reports";
+  if(next==="reports"){if(!$("report-month").value)$("report-month").value=crmDay().slice(0,7);loadReport().catch(error=>{$("notice").textContent=error.message});}
   $("proposals").hidden=next!=="proposals";
   if(next==="proposals")loadProposals().catch(error=>{$("notice").textContent=error.message});
   $("agenda").hidden=next!=="agenda";
@@ -443,7 +447,7 @@ async function refresh(id){
   $("nav-partners").hidden=editor;$("nav-audience").hidden=editor;$("nav-crm").hidden=editor;
   $("crm-overview").hidden=editor;
   $("lead-notifications").hidden=editor;bellState=null;closeBell();renderBell();
-  $("nav-proposals").hidden=editor;$("nav-agenda").hidden=editor;$("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
+  $("nav-reports").hidden=editor;$("nav-proposals").hidden=editor;$("nav-agenda").hidden=editor;$("nav-customize").hidden=editor;$("nav-works").hidden=editor;$("nav-finance").hidden=editor;$("operations-overview").hidden=editor;
   if(!editor){try{await loadCrm()}catch(error){crmContacts=null;$("notice").textContent=error.message;if(!data)return}}else crmContacts=null;
   if(!data)return;
   if(!editor){try{await loadOperations()}catch(error){ops=null;$("notice").textContent=error.message}}else clearOperations();
@@ -693,6 +697,88 @@ async function refreshNotifications(){
     }
   }catch{if(data===session&&epoch===bellEpoch){bellState=null;renderBell()}}
 }
+const reportSources={instagram:"Instagram",whatsapp:"WhatsApp",indicacao:"Indicação",site:"Site",outro:"Outro","nao-informado":"Não informado"};
+const reportAudience={visita:"Visitas estimadas",pagina:"Páginas vistas",whatsapp:"Cliques WhatsApp",instagram:"Cliques Instagram",mapa:"Cliques no mapa"};
+function reportButtons(enabled){
+  for(const id of ["report-csv","report-finance-csv","report-print"])$(id).disabled=!enabled;
+}
+async function loadReport(){
+  const month=$("report-month").value,active=data,epoch=++reportEpoch;
+  reportData=null;reportButtons(false);$("report-document").hidden=true;$("report-status").textContent="Carregando relatório…";
+  if(!month){$("report-status").textContent="Escolha um mês.";return}
+  try{
+    const result=await request("relatorios?mes="+encodeURIComponent(month));
+    if(data!==active||epoch!==reportEpoch||view!=="reports")return;
+    reportData=result;renderReport();reportButtons(true);$("report-status").textContent="Relatório atualizado.";
+  }catch(error){if(data===active&&epoch===reportEpoch)$("report-status").textContent=error.message}
+}
+function reportMetrics(r){
+  const m=r.metrics;
+  return {financial:[["Receitas realizadas",m.received,"BRL"],["Despesas realizadas",m.spent,"BRL"],["Saldo realizado",m.balance,"BRL"],["A receber em aberto",m.receivable,"BRL"],["A pagar em aberto",m.payable,"BRL"]],operational:[["Novos contatos",m.contacts,"un"],["Propostas criadas",m.proposals,"un"],["Propostas aceitas (valor)",m.accepted,"BRL"],["Obras com prazo no mês",m.works,"un"],["Etapas com prazo no mês",m.tasks,"un"],["Etapas concluídas",m.completedTasks,"un"]]};
+}
+function reportGroups(r){
+  return [
+    ["Contatos por origem",r.contacts.map(x=>[reportSources[x.source]||x.source,x.n])],
+    ["Propostas por situação",r.proposals.map(x=>[proposalLabels[x.status]||x.status,x.n])],
+    ["Obras por situação",r.works.map(x=>[workLabels[x.status]||x.status,x.n])],
+    ["Compromissos",r.appointments.map(x=>[x.done?"Concluídos":"Pendentes",x.n])],
+    ["Audiência do site",r.audience.map(x=>[reportAudience[x.kind]||x.kind,x.n])]
+  ];
+}
+function renderReport(){
+  const r=reportData;if(!r)return;
+  $("report-period").textContent=r.month.split("-").reverse().join("/");
+  const sections=reportMetrics(r);
+  const cards=entries=>entries.map(([label,n,unit])=>[label,unit==="BRL"?crmMoney(n):format(n)]);
+  operationKpis("report-finance-kpis",cards(sections.financial));operationKpis("report-operation-kpis",cards(sections.operational));
+  const details=$("report-details");details.replaceChildren();
+  for(const [title,rows] of reportGroups(r)){
+    const section=document.createElement("section");section.className="report-group";section.append(text("h3",title));
+    if(!rows.length)section.append(text("p","Sem registros no mês."));
+    else{
+      const dl=document.createElement("dl");
+      for(const [label,n] of rows){const div=document.createElement("div");div.append(text("dt",label),text("dd",format(n)));dl.append(div)}section.append(dl);
+    }
+    details.append(section);
+  }
+  $("report-document").hidden=false;
+}
+function csvCell(value){
+  if(typeof value==="number")return String(value).replace(".",",");
+  let raw=String(value??"");
+  // Neutraliza fórmulas injetadas por textos cadastrados antes de abrir no Excel.
+  if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(raw))raw="'"+raw;
+  return '"'+raw.replaceAll('"','""')+'"';
+}
+function downloadReport(filename,rows){
+  const csv="\uFEFF"+rows.map(row=>row.map(csvCell).join(";")).join("\r\n")+"\r\n";
+  const href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");link.href=href;link.download=filename;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(href),1500);
+}
+$("report-refresh").onclick=run(loadReport);
+$("report-month").onchange=run(loadReport);
+$("report-csv").onclick=()=>{
+  const r=reportData;if(!r)return;
+  const rows=[["Competência","Grupo","Indicador","Valor","Unidade"]];
+  const m=reportMetrics(r);
+  for(const [group,metrics] of [["Financeiro",m.financial],["Operações",m.operational]])
+    for(const [label,n,unit] of metrics)rows.push([r.month,group,label,unit==="BRL"?n/100:n,unit]);
+  for(const [group,items] of reportGroups(r))for(const [label,n] of items)rows.push([r.month,group,label,n,"un"]);
+  downloadReport("nayara-indicadores-"+r.month+".csv",rows);
+};
+$("report-finance-csv").onclick=()=>{
+  const r=reportData;if(!r)return;
+  const rows=[["Competência","Tipo","Descrição","Categoria","Valor (R$)","Vencimento","Pagamento","Situação atual","Realizado no mês"]];
+  for(const e of r.finance)rows.push([r.month,e.kind==="receita"?"Receita":"Despesa",e.description,e.category,e.amount_cents/100,e.due_date,e.paid_date,e.paid_date?"Quitado":e.due_date<crmDay()?"Vencido":"Em aberto",e.paid_date.startsWith(r.month)?"Sim":"Não"]);
+  downloadReport("nayara-financeiro-"+r.month+".csv",rows);
+};
+$("report-print").onclick=()=>{
+  if(!reportData||$("report-document").hidden)return;
+  document.body.classList.add("print-report");window.print();
+};
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-report"));
+
 const proposalLabels={rascunho:"Rascunho",enviada:"Enviada",aceita:"Aceita",recusada:"Recusada"};
 async function loadProposals(id){
   const epoch=++proposalEpoch,active=data;
