@@ -341,3 +341,58 @@ A visão geral calcula indicadores com registros reais: contatos na etapa inicia
 O módulo usa as tabelas novas e idempotentes `crm_contacts` e `crm_history`, sem alterar cadastros do portfólio. A API privada exige sessão e papel de administrador ou arquiteta; colaborador e visitante não podem consultar ou alterar contatos. As rotas GET `/api/crm` e `/api/crm-historico?id=...` consultam os dados; as operações POST `crm-salvar`, `crm-anotar` e `crm-excluir` usam a proteção de origem e a validação server-side. Valores são armazenados em centavos inteiros. O limite inicial é de 1.000 contatos, 200 anotações por contato e 100 registros exibidos no histórico. A exclusão exige confirmação e remove também o histórico individual por trigger; o registro de auditoria mantém somente o identificador do contato e a conta responsável. Não há lixeira. Evite inserir documentos, informações sensíveis ou dados pessoais que não sejam necessários ao atendimento. Antes de utilizar em produção, revise a base legal, prazos de retenção e acesso aos dados de clientes.
 
 Arquivos principais: `site/lib/crm.mjs` (esquema, validação e ações), `site/functions/api/[[path]].js` (encaminhamento e autenticação), `site/free/area.html`, `area.js` e `style.css` (interface e métricas), `site/free/test-crm.mjs` e `site/tests/recovery.test.mjs` (regressão). As tabelas são criadas automaticamente ao iniciar a API. Nenhuma dependência extra é necessária.
+
+
+## Atualização: portfólio, solicitações e gestão privada
+
+A versão Cloudflare Pages/D1 usa as rotas públicas `/portfolio`, `/projeto?id=...` (projetos do painel), `/orcamento` e a área privada `/area`. O site Next.js/MySQL continua separado. A tela de método original foi preservada.
+
+### Teste sem publicar
+
+1. Na raiz, confira `git status` e faça `git fetch origin`. Se ainda não existir localmente, entre com `git switch --track origin/feature/redesign-editorial`; se existir, use `git switch feature/redesign-editorial` e `git pull --ff-only`.
+2. Execute `npm run setup` se precisar das dependências. Execute `npm run dev` e acesse `http://localhost:8790`.
+3. Faça login com as contas locais já configuradas. Não use senhas, segredos nem banco de produção para testar.
+4. Cadastre/edite um projeto, categoria, fotos e publique localmente. Abra o projeto pelo portfólio, navegue pelas fotos e teste Escape e as setas. Se retornar o projeto a rascunho, a página/API públicas devem ficar indisponíveis.
+5. Abra `/orcamento`, informe dados fictícios, aceite a autorização de contato e envie. O contato aparecerá na etapa Novo contato do CRM com origem Site e anotação contendo a descrição. O formulário limita envios repetidos e exige Turnstile nas origens não locais configuradas. Com `LEAD_NOTIFY_EMAIL` configurado, envia um aviso interno por e-mail somente para novos contatos válidos; sem essa configuração, apenas registra no CRM.
+6. Em Obras e cronogramas, crie uma obra, vincule um contato se desejar, informe cidade, situação e datas. Adicione etapas e marque a conclusão; o percentual representa etapas concluídas, não medição física de obra. Arquive obras para manter os vínculos com o financeiro.
+7. Em Financeiro, registre receitas e despesas em reais, vencimento e data de pagamento (vazia significa em aberto). O resumo do mês considera pagamentos realizados por data efetiva e previsão pendente por vencimento. Isso é controle gerencial manual, não contabilidade fiscal, emissão de notas nem integração bancária.
+8. Administrador e arquiteta acessam as operações privadas; o colaborador permanece restrito a rascunhos. O formulário público não permite fornecer etapa ou valor de proposta; o servidor define a origem e etapa automaticamente.
+9. Testes: dentro de `site/`, execute `npm test`, `npm run test:free` (com Chromium do Playwright instalado) e `npm run build:free`. O GitHub Actions também executa o fluxo em CI.
+
+D1 cria as novas tabelas de obras, etapas e lançamentos automaticamente ao inicializar. A migração é aditiva, sem remover tabelas antigas. Use apenas o banco local até revisar e aprovar a versão. A página dinâmica genérica de projeto não entra no sitemap por enquanto; SEO individual dinâmico e auditoria Lighthouse em produção são etapas de validação posteriores.
+
+### Visualização estática no celular (rede Wi-Fi privada)
+
+Com o PC ligado, na raiz execute `npm run preview:mobile`. O terminal gera a prévia e mostra os endereços IPv4 locais. No celular conectado à mesma rede privada, abra o endereço exibido para o adaptador Wi-Fi. Se houver mais de um, use `ipconfig` para localizá-lo. Esta prévia **só serve os arquivos estáticos**, não o painel, CRM ou API do D1; encerre com Ctrl+C. Não abra portas no roteador. Para validar login, formulários e dados dinâmicos pelo celular, utilize uma prévia HTTPS autorizada e configurada, com banco de testes separado. Não flexibilize as proteções de autenticação para acesso pela rede local.
+
+
+## Auditoria de experiência (Lighthouse)
+
+No GitHub, abra **Actions → Auditoria de experiência** e selecione a execução do pull request. A auditoria gera relatórios HTML e JSON de seis páginas, com simulação de celular e desktop. O resumo apresenta desempenho, acessibilidade, boas práticas, LCP, TBT e CLS; o artefato `auditoria-lighthouse` contém os relatórios completos.
+
+A prévia roda em `127.0.0.1:8791`, com SQLite descartável e projeto fictício. Não usa D1 remoto, segredos ou dados de clientes; não publica o site. As notas são medições de laboratório, não dados reais de visitantes. A revisão manual com teclado, leitor de tela, zoom e celular real continua necessária, assim como a auditoria da versão publicada (SEO e métricas de campo).
+
+
+### Notificação interna de pedidos de orçamento
+
+Configure `LEAD_NOTIFY_EMAIL` com o e-mail autorizado do escritório (em produção, `nayara@nayaralealarquitetura.com` depois de confirmar que a caixa existe). Use `RESEND_API_KEY` como segredo e `RESEND_FROM` como endereço de remetente autorizado. Para testes locais, deixe `LEAD_NOTIFY_EMAIL` vazio ou use apenas a caixa de testes autorizada com remetente de teste. Nunca use a chave de produção na prévia local. O aviso não contém nome, telefone, e-mail nem descrição do cliente; esses dados ficam no CRM. Ele é disparado em segundo plano somente depois da criação do contato, não em duplicatas ou honeypots. O histórico registra se a API aceitou o envio ou se houve falha; aceitação não confirma entrega na caixa de entrada. A falha de e-mail não apaga o pedido. Não há resposta automática ao visitante nesta etapa. Os testes simulam a API e não enviam mensagens reais.
+
+### Gestão integrada: planejamento, preços e contratos
+
+O menu do escritório agrupa Comercial, Projetos e operações, Financeiro, Site e marketing e Configurações. Arquiteta e administrador podem usar a gestão; colaborador continua restrito aos rascunhos de portfólio. Os dados são privados, persistidos em D1 por tabelas aditivas e não são enviados às páginas públicas.
+
+1. Em **Configurações**, informe o nome gerencial do escritório, saldo inicial (no começo da data indicada), custo por hora, margem e estimativa tributária confirmada pelo contador. Campos de percentuais vazios significam desconhecidos. Não é necessário preencher o regime para usar os demais módulos.
+2. Em **Precificação**, some custos fixos, variáveis e investimentos amortizados por mês e divida pelas horas produtivas. Informe horas e custos exclusivos do projeto. O preço sugerido é custo / (1 - margem - estimativa de tributos), com arredondamento para cima em centavos. Os percentuais são da venda, não markup sobre custo. É uma simulação gerencial, não apuração fiscal. Use o botão para preencher uma nova proposta e revise antes de salvar.
+3. Em **Propostas**, salve a proposta como aceita apenas após confirmação do cliente. Após conferir se as parcelas não foram registradas manualmente, escolha quantidade (1 a 24) e primeiro vencimento e confirme a conversão. O sistema cria uma obra privada, parcelas de honorários e registro interno do contrato em uma única transação, sem assinatura jurídica. O centavo residual é distribuído nas primeiras parcelas e dias inexistentes ajustados ao último dia do mês. Uma proposta convertida fica bloqueada para edição/exclusão e não pode ser convertida novamente. Alterações financeiras posteriores exigem revisão manual; não constituem aditivo contratual.
+4. Em **Obras**, adicione o modelo de etapas de arquitetura ao projeto privado (sem datas automáticas). Defina prazos individualmente. O modelo não publica fotos nem projeto no site.
+5. Em **Financeiro**, as telas de contas a receber, a pagar e impostos são filtros do mesmo livro de lançamentos. Na tela Impostos, registre apenas tributos confirmados com categoria Impostos; CAU, RRT e contador são outras despesas. Vencimentos em aberto aparecem no sino. Pagamento e valor efetivo são manuais.
+6. Em **Planejamento**, cadastre metas de entrada, saída e reserva para cada mês. A reserva é meta, não despesa. A projeção usa o saldo informado, pagamentos até hoje e lançamentos em aberto; vencidos são incluídos no mês corrente. As metas não são somadas à projeção para evitar duplicidade. Sem saldo inicial, a projeção acumulada fica indisponível. Não confunda saldo gerencial com extrato bancário ou lucro contábil. A tabela mostra 12 meses a partir do atual; a seleção permite consultar/editar metas de outros meses.
+7. O PDF existente de propostas permanece disponível. O layout completo do PowerPoint e a importação de históricos dependem de revisão e confirmação das informações do escritório; não coloque planilhas de clientes no GitHub. Nenhum arquivo privado foi integrado aos dados de demonstração.
+
+Teste isolado: `cd site && node --test tests/management.test.mjs`. Teste interativo: na raiz, `npm run setup` (se necessário) e `npm run dev`; acesse `http://localhost:8790/area` usando o D1 local e as contas de teste existentes. Não use o banco de produção para testes.
+
+### Manutenção e continuidade
+
+Consulte [docs/OPERACAO-E-MANUTENCAO.md](docs/OPERACAO-E-MANUTENCAO.md) para a rotina de revisão, critérios de publicação, capacidade, backups e recuperação. O Dependabot propõe atualizações após integração à branch padrão.
+
+Para exportar, criptografar e testar recuperação do D1, consulte [docs/BACKUP-D1.md](docs/BACKUP-D1.md). A ferramenta local não acessa a Cloudflare; exportação e armazenamento externo devem ser autorizados e configurados separadamente.

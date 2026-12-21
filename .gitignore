@@ -4,3 +4,10 @@
 .wrangler/
 .dev.vars*
 !.dev.vars.example
+
+# Backup: use protected storage outside this repository.
+*.naykey
+*.naybak
+nayara-export-*.sql
+nayara-restored-*.sql
+backups/

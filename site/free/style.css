@@ -164,3 +164,310 @@ dialog div:not([hidden]) {display:flex;align-items:center;justify-content:space-
 #office #crm-history small{display:block;color:var(--office-sub);font-size:.75rem;margin-bottom:.3rem}
 @media(max-width:640px){#office .crm-fields{grid-template-columns:1fr}#office .crm-funnel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #office #crm-numbers strong{font-size:clamp(1.1rem,2.3vw,1.65rem);overflow-wrap:anywhere}
+
+/* Public portfolio — editorial architecture identity. The office keeps its own tokens. */
+body:not(.studio) {
+  --paper:#f6f4ef; --sand:#eee6dc; --ink:#2c2420; --muted:#62534b;
+  --wine:#815443; --line:#d2c0b3; --accent:#a9906d; --mogno-dark:#58382d;
+  --serif: "Baskerville", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: 1rem;
+}
+body:not(.studio) .frame {width:min(100% - clamp(2.5rem,8vw,9rem),88rem)}
+body:not(.studio) h2 {font-size:clamp(2.35rem,4.7vw,4.6rem);line-height:1.07;letter-spacing:-.045em}
+body:not(.studio) .header {min-height:5.5rem;padding:1rem clamp(1.25rem,4vw,4.5rem);border-bottom:1px solid var(--line);background:var(--paper)}
+body:not(.studio) .brand span {font-size:1.8rem;font-style:normal;letter-spacing:-.045em}
+body:not(.studio) .brand small {font-size:.64rem;font-weight:600;letter-spacing:.14em}
+body:not(.studio) .header nav {gap:clamp(.65rem,2.1vw,2rem)}
+body:not(.studio) .header nav a {font-weight:500;font-size:.9rem}
+body:not(.studio) .header .nav-contact {background:var(--wine);color:white;border:1px solid var(--wine);padding-inline:1.35rem}
+body:not(.studio) .header .nav-contact:hover {background:var(--mogno-dark)}
+body:not(.studio) .hero {display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);min-height:clamp(34rem,78svh,52rem);align-items:stretch;background:var(--wine);color:#faf7ef}
+body:not(.studio) .hero::after {content:none}
+body:not(.studio) .hero-image {grid-column:2;grid-row:1;position:relative;height:100%;min-width:0;z-index:0}
+body:not(.studio) .hero-image img {object-fit:cover;object-position:50% 56%}
+body:not(.studio) .hero-content {grid-column:1;grid-row:1;align-self:center;min-width:0;padding:clamp(2rem,4.2vw,5.5rem);max-width:none}
+body:not(.studio) .hero h1 {font-size:clamp(3rem,5.15vw,5.8rem);line-height:1.01;letter-spacing:-.055em}
+body:not(.studio) .hero .overline {color:#f4e4d5;letter-spacing:.15em;font-size:.72rem;margin-bottom:1.8rem}
+body:not(.studio) .hero p {max-width:34ch;color:#f1eee5;margin:1.65rem 0 2rem}
+body:not(.studio) .hero .button {color:var(--mogno-dark);background:#f4f0e4;border:1px solid #f4f0e4;font-weight:600;min-height:3.25rem;transition:background .2s,color .2s}
+body:not(.studio) .hero .button:hover {background:#e4dac4;transform:none}
+body:not(.studio) .slides {z-index:2;top:auto;right:1.25rem;bottom:1.25rem;background:#58382de8;gap:.35rem;border:1px solid #f6f4ef80;backdrop-filter:none}
+body:not(.studio) .slides button:hover {background:#6f4839}
+body:not(.studio) .categories {background:#eee6dc;color:var(--wine);padding-inline:clamp(1rem,4vw,4.5rem);font-size:.76rem;letter-spacing:.09em}
+body:not(.studio) .categories li {padding:1.3rem .4rem}
+body:not(.studio) .portfolio {border-top:0;padding-block:clamp(3.75rem,7vw,7rem)}
+body:not(.studio) .portfolio-heading {align-items:flex-end;margin-bottom:clamp(1.75rem,3vw,3rem)}
+body:not(.studio) .portfolio-heading h2 {max-width:16ch}
+body:not(.studio) .project-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:clamp(1.25rem,2.6vw,2.6rem)}
+body:not(.studio) .project:first-child {grid-row:auto}
+body:not(.studio) .project {min-width:0;display:block;align-self:stretch;overflow-wrap:anywhere}
+body:not(.studio) .project img,body:not(.studio) .project:first-child img {aspect-ratio:16/10;object-fit:contain;object-position:center;background:#ebe3d9}
+body:not(.studio) .project figcaption {display:grid;gap:.4rem;padding:.9rem 0 1rem;border-bottom:1px solid var(--line);font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.2}
+body:not(.studio) .project figcaption span {font-size:.7rem;font-weight:650;letter-spacing:.1em;text-transform:uppercase}
+body:not(.studio) .project.remote {font:clamp(1.25rem,2vw,1.65rem)/1.2 var(--serif);border-bottom:1px solid var(--line);padding-bottom:1rem}
+body:not(.studio) .portfolio-link {margin-top:2.2rem;border:1px solid var(--wine);display:inline-flex;align-items:center;min-height:48px;padding:.65rem 1.3rem;text-decoration:none;font-size:.9rem;font-weight:600}
+body:not(.studio) .portfolio-link:hover {background:var(--wine);color:var(--paper)}
+body:not(.studio) .about {grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:clamp(2rem,7vw,7rem);border-top:1px solid var(--line);padding-block:clamp(3.75rem,7vw,7rem)}
+body:not(.studio) .portrait {max-width:32rem;margin-inline:auto}
+body:not(.studio) .portrait img {aspect-ratio:4/5;object-position:center 54%}
+body:not(.studio) .label {font-size:.72rem;font-weight:650;letter-spacing:.14em}
+body:not(.studio) blockquote {border-left-color:#9d886a;color:var(--wine);line-height:1.25;margin-top:2rem}
+body:not(.studio) .services {background:var(--mogno-dark);color:#f6f4ef;padding-block:clamp(3.5rem,7vw,6.5rem)}
+body:not(.studio) .service-list {gap:1.5rem 2rem;margin-top:2.75rem}
+body:not(.studio) .service-list > div {border-top:1px solid #cbb3a0;padding-top:1.4rem}
+body:not(.studio) .service-list dt {color:#f4eddf}
+body:not(.studio) .service-list dd {color:#f1eee5}
+body:not(.studio) .method {padding-block:clamp(3.25rem,7vw,6.5rem)}
+body:not(.studio) .solar {background:#eee6dc;padding-block:clamp(3rem,6vw,5.5rem)}
+body:not(.studio) .solar input {accent-color:var(--wine)}
+body:not(.studio) .location,body:not(.studio) .partners {padding-block:clamp(3rem,6vw,5.5rem)}
+body:not(.studio) .contact,body:not(.studio) .footer {background:var(--mogno-dark);color:#f6f4ef}
+body:not(.studio) .contact h2 {font-size:clamp(3rem,6.7vw,7.1rem);line-height:1}
+body:not(.studio) .contact .button {color:var(--mogno-dark);background:#f6f4ef}
+body:not(.studio) .contact .button:hover {background:#e4dac4}
+body:not(.studio) .footer-inner {border-color:#c0a18f;padding-block:1.7rem}
+body:not(.studio) .footer-inner > a:not(.brand) {font-size:.84rem}
+body:not(.studio) .portfolio-detail {gap:1.8rem}
+body:not(.studio) .portfolio-detail .zoom img {max-height:80svh;object-fit:contain}
+body:not(.studio) dialog {color:var(--ink)}
+@media(max-width:1000px){
+  body:not(.studio) .hero h1 {font-size:clamp(2.8rem,5.2vw,4.4rem)}
+  body:not(.studio) .project-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:641px) and (max-width:850px){
+  body:not(.studio) .hero {grid-template-columns:minmax(0,1fr);min-height:0}
+  body:not(.studio) .hero-image {grid-column:1;grid-row:1;aspect-ratio:16/9;height:auto}
+  body:not(.studio) .hero-content {grid-column:1;grid-row:2;padding:2.5rem clamp(2rem,6vw,4rem)}
+  body:not(.studio) .hero h1 {font-size:clamp(3.2rem,7vw,4.8rem)}
+  body:not(.studio) .slides {top:1rem;right:1rem;bottom:auto}
+}
+@media(max-width:640px){
+  body:not(.studio) .header {min-height:0;padding:.9rem 1.25rem}
+  body:not(.studio) .header nav {gap:0}
+  body:not(.studio) .header .nav-contact {padding:.5rem .75rem;margin-top:.4rem}
+  body:not(.studio) .hero {grid-template-columns:minmax(0,1fr);min-height:0}
+  body:not(.studio) .hero-image {grid-column:1;grid-row:1;aspect-ratio:5/3;height:auto}
+  body:not(.studio) .hero-content {grid-column:1;grid-row:2;padding:2rem 1.25rem 2.5rem}
+  body:not(.studio) .hero h1 {font-size:clamp(2.65rem,9.5vw,4rem)}
+  body:not(.studio) .hero .overline {margin-bottom:1rem}
+  body:not(.studio) .hero p {margin:1rem 0 1.6rem}
+  body:not(.studio) .slides {top:.65rem;right:.65rem;bottom:auto}
+  body:not(.studio) .categories {padding-inline:0;letter-spacing:0;font-size:.68rem}
+  body:not(.studio) .categories li {padding:1rem .15rem}
+  body:not(.studio) .project-grid,body:not(.studio) .about {grid-template-columns:minmax(0,1fr)}
+  body:not(.studio) .project-grid {gap:1.75rem}
+  body:not(.studio) .about {gap:1.75rem}
+  body:not(.studio) .contact .button {width:100%;margin-right:0}
+}
+
+/* Portfolio navigation — public pages only. */
+body:not(.studio) .portfolio-filters{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1.75rem}
+body:not(.studio) .portfolio-filters button{font:500 .85rem/1.4 var(--sans);color:var(--wine);background:transparent;border:1px solid var(--line);padding:.6rem 1.05rem;min-height:44px;cursor:pointer}
+body:not(.studio) .portfolio-filters button:hover{border-color:var(--wine)}
+body:not(.studio) .portfolio-filters button[aria-pressed="true"]{background:var(--wine);border-color:var(--wine);color:var(--paper)}
+body:not(.studio) .filter-status{margin-top:1rem;color:var(--muted);font-size:.85rem}
+body:not(.studio) .portfolio-page .project-grid{margin-top:1.5rem}
+body:not(.studio) .project-grid:empty{margin-block:0}
+body:not(.studio) .project-empty{margin-top:1.5rem;color:var(--muted)}
+body:not(.studio) .remote-caption{display:grid;gap:.4rem}
+body:not(.studio) .remote-category{font:650 .7rem/1.3 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--wine)}
+
+/* Project detail and accessible quote form */
+body:not(.studio) #public-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+body:not(.studio) #public-gallery .zoom:first-child{grid-column:1/-1}
+body:not(.studio) #public-gallery img{width:100%;aspect-ratio:16/10;object-fit:contain;background:var(--sand)}
+body:not(.studio) #public-gallery .zoom:first-child img{aspect-ratio:auto;max-height:80svh}
+body:not(.studio) dialog:has(img){width:min(98vw,110rem);max-height:96svh;max-width:98vw;background:#2c2420;color:#f6f4ef}
+body:not(.studio) dialog img{max-height:78svh;width:100%;object-fit:contain}
+body:not(.studio) dialog button{min-width:44px}
+body:not(.studio) .quote-page{max-width:60rem;margin-inline:auto}
+body:not(.studio) .quote-page>p{max-width:65ch;margin-block:1rem}
+body:not(.studio) #quote-form{display:grid;gap:1rem;margin-top:2rem}
+body:not(.studio) .quote-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+body:not(.studio) #quote-form label{display:grid;gap:.5rem;font-size:.95rem}
+body:not(.studio) #quote-form :is(input:not([type=checkbox]),textarea){font:inherit;border:1px solid #9c8170;padding:.8rem;background:#fff;color:var(--ink);width:100%;min-width:0}
+body:not(.studio) #quote-form .quote-consent{display:block;max-width:65ch}
+body:not(.studio) #quote-form .quote-consent input{accent-color:var(--wine);margin-right:.5rem;width:1.2rem;height:1.2rem;vertical-align:middle}
+body:not(.studio) #quote-form button{border:1px solid var(--wine);background:var(--wine);color:var(--paper);justify-self:start;cursor:pointer}
+body:not(.studio) #quote-form button:disabled{opacity:.65;cursor:wait}
+#office .management-list{display:grid;gap:.6rem;margin-top:1rem;max-height:35rem;overflow:auto}
+#office .management-list button{background:#fff;color:var(--office-ink);border:1px solid var(--office-border);text-align:left;overflow-wrap:anywhere;font-size:.95rem}
+#office .management-list button[aria-pressed=true]{background:#e6ede5;border-color:#6b8877}
+#office .management-list small{display:block;color:var(--office-sub);font-size:.8rem}
+#office .management-row{display:flex;gap:.8rem;align-items:center;justify-content:space-between;padding:.75rem 0;border-bottom:1px solid var(--office-border);flex-wrap:wrap}
+#office .management-row label{display:flex;align-items:center;gap:.6rem;overflow-wrap:anywhere}
+#office .management-row input{width:1.2rem;height:1.2rem;accent-color:var(--office-green)}
+#office .finance-filters{display:flex;gap:1rem;flex-wrap:wrap}
+#office progress{width:100%;height:1.25rem;accent-color:var(--office-green)}
+@media(max-width:640px){body:not(.studio) #public-gallery,body:not(.studio) .quote-fields{grid-template-columns:1fr}}
+
+/* Pending website quotes: private office toolbar, live count from the CRM. */
+.office-top-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;min-width:0}
+#office #lead-notifications{display:inline-flex;align-items:center;gap:.55rem;background:#fff;color:var(--office-ink);border:1px solid var(--office-border);font-weight:600}
+#office #lead-notifications:hover{background:#edf1ec}
+#office #lead-count{display:grid;place-items:center;min-width:1.65rem;height:1.65rem;border-radius:999px;padding:0 .4rem;background:#e7eae4;color:var(--office-ink);font-size:.85rem;font-variant-numeric:tabular-nums}
+#office #lead-notifications.has-new #lead-count{background:#815443;color:#fff}
+@media(max-width:640px){.office-top-actions{width:100%;justify-content:space-between;gap:.65rem}}
+
+/* Personalização institucional */
+.site-logo{display:block;width:auto;height:auto;max-width:170px;max-height:56px;object-fit:contain}
+#customize .cms-media-form{min-width:0;border:1px solid #ded7d0;border-radius:8px;padding:16px;align-content:start}
+#customize .photo-card{max-width:100%;margin:0 0 12px}
+#customize .photo-card img{display:block;width:100%;height:150px;object-fit:contain;background:#f5f1ec}
+
+/* Sino de pendências */
+#office .office-bell{position:relative;flex:none}
+#office #lead-notifications{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
+#office #lead-count{position:absolute;right:-7px;top:-6px;min-width:21px;height:21px;font-size:11px;padding:0 5px;border:2px solid white;white-space:nowrap}
+#office #bell-panel{position:absolute;z-index:30;right:0;top:calc(100% + 12px);width:min(350px,calc(100vw - 32px));max-height:min(65vh,480px);overflow:auto;background:#fff;border:1px solid var(--office-border);border-radius:12px;padding:14px;box-shadow:0 12px 36px #231c1930;color:var(--office-ink)}
+#office .bell-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#office .bell-heading h2{font-size:17px;margin:0}
+#office #bell-close{background:transparent;color:var(--office-ink);font-size:24px;padding:0;width:34px;height:34px;line-height:1;border:0}
+#office #bell-status{font-size:12px;color:var(--office-ink);margin:8px 0 10px}
+#office #bell-list{display:grid;gap:6px}
+#office .bell-item{background:#f6f3ef;color:var(--office-ink);text-align:left;border:0;border-left:3px solid transparent;border-radius:5px;padding:10px;font-size:13px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+#office .bell-item:hover{background:#eee7df}
+#office .bell-item.is-late{border-left-color:#815443}
+#office .bell-item small{display:block;margin-top:4px;font-size:12px;font-weight:400}
+@media(max-width:640px){#office #bell-panel{position:fixed;top:90px;right:16px;left:16px;width:auto;max-height:65vh}}
+
+/* Identidade visual do escritório — Jost (SIL OFL 1.1), fontes locais. */
+@font-face{font-family:Jost;src:url("/fonts/jost-regular.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:Jost;src:url("/fonts/jost-bold.woff") format("woff");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:Jost;src:url("/fonts/jost-italic.woff") format("woff");font-weight:400;font-style:italic;font-display:swap}
+:root,body:not(.studio){--sans:Jost,"Century Gothic",Arial,sans-serif;--serif:var(--sans)}
+body:not(.studio){font-size:1.0625rem;line-height:1.6}
+body:not(.studio) :is(h1,h2,h3,dt){font-weight:400;letter-spacing:-.025em;line-height:1.12}
+body:not(.studio) .hero h1{letter-spacing:-.035em;line-height:1.08;font-size:clamp(2.65rem,4.8vw,5.1rem);overflow-wrap:anywhere}
+body:not(.studio) h2{letter-spacing:-.035em;line-height:1.12}
+body:not(.studio) .contact h2{font-size:clamp(2.75rem,6.1vw,6.65rem);line-height:1.05}
+body:not(.studio) .header .brand,.studio>.header .brand{color:#815443}
+body:not(.studio) .brand span,.studio .header .brand span{font-family:var(--sans);font-style:normal;font-weight:700;letter-spacing:-.025em;font-size:1.8rem}
+body:not(.studio) .brand small{font-size:.68rem;letter-spacing:.12em;font-weight:400}
+body:not(.studio) .header nav a{font-size:1rem;font-weight:400}
+body:not(.studio) blockquote{font-style:italic;letter-spacing:0}
+body:not(.studio) .project figcaption{font-size:1.25rem}
+body:not(.studio) :is(input,select,textarea,button){font-family:var(--sans)}
+/* Menu preto e acentos Mogno Brasileiro, com texto claro de alto contraste. */
+.studio:has(#office:not([hidden])){background:#f5f3ef;color:#272522}
+#office{--office-ink:#272522;--office-sub:#625b55;--office-border:#e3ded7;--office-green:#815443;font:16px/1.55 var(--sans)}
+#office .office-sidebar{background:#101010;color:#fff}
+#office .office-monogram{width:42px;height:42px;border-radius:8px;background:#815443;object-fit:contain}
+#office .office-brand{color:#fff;font-weight:700}
+#office .office-brand small{color:#d4d0cd;font-weight:400;letter-spacing:.035em;text-transform:none;font-size:.73rem}
+#office .nav-caption{color:#bdb8b4}
+#office .office-sidebar nav button{color:#efedeb}
+#office .office-sidebar nav button[aria-current="page"]{background:#815443;color:#fff;font-weight:700}
+#office .office-sidebar nav button:hover{background:#35312e}
+#office .office-sidebar nav button[aria-current="page"]:hover{background:#684335}
+#office .office-sidebar-foot a{color:#e7e4e0}
+#office .office-sidebar-foot button{background:#292725;color:#fff}
+#office .office-welcome{background:#ece3da;border-color:#dccdc0}
+#office .office-welcome h2{font:400 clamp(1.65rem,3vw,2.4rem)/1.2 var(--sans)}
+#office .kpi strong,#office #numbers strong{font:700 2rem/1.35 var(--sans)}
+#office #items button{font:700 1rem/1.4 var(--sans)}
+#office .office-link{background:#eee6de;color:#684335}
+#office #items button[aria-pressed=true],#office :is(#crm-list,.management-list) button[aria-pressed=true]{background:#efe6dc;border-color:#815443}
+#office :is(button,a,input,select,textarea):focus-visible{outline-color:#b28264}
+@media(max-width:640px){body:not(.studio) .hero h1{font-size:clamp(2.4rem,9vw,3.8rem)}body:not(.studio) .header .brand span{font-size:1.6rem}}
+
+/* Bodoni Moda: títulos editoriais e marca; Jost permanece na leitura e na interface. */
+@font-face{font-family:"Bodoni Moda";src:url("/fonts/bodoni-moda-regular.woff") format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Bodoni Moda";src:url("/fonts/bodoni-moda-italic.woff") format("woff");font-weight:400;font-style:italic;font-display:swap}
+:root{--editorial:"Bodoni Moda",Didot,"Bodoni MT",Georgia,serif}
+body:not(.studio){--serif:var(--editorial)}
+body:not(.studio) :is(h1,h2,h3,dt){font-family:var(--editorial);font-weight:400;letter-spacing:-.025em;line-height:1.13}
+body:not(.studio) .hero h1{line-height:1.1;letter-spacing:-.035em}
+body:not(.studio) .brand span,.studio .header .brand span{font-family:var(--editorial);font-weight:400;font-style:normal;letter-spacing:-.025em;font-size:2rem}
+body:not(.studio) .project figcaption,body:not(.studio) .project.remote{font-family:var(--editorial);font-weight:400}
+body:not(.studio) .project figcaption{font-size:1.35rem}
+body:not(.studio) blockquote{font-family:var(--editorial);font-style:italic;line-height:1.3}
+.studio #access :is(h1,h2){font-family:var(--editorial);font-weight:400}
+@media(max-width:640px){body:not(.studio) .header .brand span,.studio .header .brand span{font-size:1.75rem}}
+
+/* Agenda integrada do escritório */
+.agenda-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1rem;align-items:start}
+.agenda-toolbar{display:flex;justify-content:space-between;align-items:end;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+#office .agenda-toolbar label{max-width:210px}
+#office .agenda-toolbar p{font-size:.8rem;color:var(--office-sub)}
+.agenda-weekdays,.agenda-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.agenda-weekdays{font-size:.75rem;color:var(--office-sub);margin-bottom:.5rem;line-height:1.5}
+#office .agenda-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;gap:2px;color:var(--office-ink);background:#f6f3ef;border:1px solid var(--office-border);border-radius:7px;min-width:0;min-height:54px;padding:.35rem;line-height:1.1}
+#office .agenda-grid button[aria-current="date"]{border:2px solid #815443}
+#office .agenda-grid button[aria-pressed="true"]{background:#815443;color:#fff;border-color:#815443}
+#office .agenda-grid small{font-size:.72rem;font-weight:600;color:inherit;letter-spacing:0}
+#office .agenda-grid .has-pending small{border-radius:10px;background:#e9d8ca;color:#58382d;padding:.1rem .4rem}
+#office .agenda-grid button[aria-pressed="true"] small{background:#f5e9df;color:#58382d}
+#office .agenda-done{display:flex;align-items:center;gap:.5rem}
+#office .agenda-done input{accent-color:#815443;width:18px;height:18px}
+@media(max-width:1100px){.agenda-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.agenda-weekdays,.agenda-grid{gap:3px}#office .agenda-grid button{padding:.2rem;min-height:44px;font-size:.88rem}}
+
+/* Propostas comerciais e impressão em A4 */
+#office .proposal-service{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:.65rem;padding:.75rem 0;border-bottom:1px solid var(--office-border)}
+#office .proposal-service button{font-size:.8rem;padding:.55rem;min-height:44px}
+#office .proposal-total{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;background:#eee6de;padding:1rem;color:#58382d;border-radius:8px;font-weight:700;flex-wrap:wrap}
+#office .proposal-total strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+#proposal-document{max-width:210mm;min-height:0;margin:1.5rem auto 0;border:1px solid #ded2c6;padding:clamp(1rem,4vw,2.5rem);background:#fff;color:#272522;overflow-wrap:anywhere}
+#proposal-document .proposal-doc-header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #815443;padding-bottom:1rem;margin-bottom:1.75rem;color:#815443}
+#proposal-document .proposal-doc-header img{width:48px;height:48px;object-fit:contain;flex:none}
+#proposal-document .proposal-doc-header strong{font:400 1.9rem/1.1 var(--editorial);color:#815443}
+#office #proposal-document h2{font:400 2.2rem/1.12 var(--editorial);color:#815443;margin-bottom:1rem}
+#office #proposal-document h3{font:700 1.05rem/1.3 var(--sans);margin-top:1.3rem;color:#815443}
+#proposal-document p{white-space:pre-wrap}
+#proposal-document table{width:100%;border-collapse:collapse;margin-top:1.5rem;text-align:left;table-layout:fixed}
+#proposal-document th,#proposal-document td{padding:.65rem .4rem;border-bottom:1px solid #e1d5ca;vertical-align:top;overflow-wrap:anywhere}
+#proposal-document th{color:#815443}
+#proposal-document :is(th,td):last-child{width:34%;text-align:right;font-variant-numeric:tabular-nums}
+#office #proposal-document .proposal-doc-total{padding:.8rem 0;text-align:right;font-size:1.15rem;font-weight:700;color:#815443;border-bottom:2px solid #815443}
+@media(max-width:640px){#office .proposal-service{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#office .proposal-service label:first-child{grid-column:1/-1}}
+@page{size:A4;margin:15mm}
+@media print{
+  body.print-proposal{background:#fff!important;color:#272522!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-proposal>.header,body.print-proposal #notice,body.print-proposal #access,body.print-proposal #office>.office-sidebar,body.print-proposal #office>.office-main>:not(#proposals),body.print-proposal #proposals>:not(#proposal-preview-panel),body.print-proposal #proposal-preview-panel>:not(#proposal-document){display:none!important}
+  body.print-proposal main.frame,body.print-proposal #office,body.print-proposal #office>.office-main,body.print-proposal #proposals,body.print-proposal #proposal-preview-panel,body.print-proposal #proposal-document{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+  body.print-proposal #proposal-document{font-size:11pt;line-height:1.5}
+  body.print-proposal #proposal-document :is(h2,h3){break-after:avoid}
+  body.print-proposal #proposal-document tr{break-inside:avoid}
+  body.print-proposal #proposal-document thead{display:table-header-group}
+}
+
+/* Relatório gerencial */
+#office .report-actions{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
+#office #report-status{width:100%;font-size:.84rem;color:var(--office-sub)}
+.report-print-header{display:flex;align-items:center;gap:.8rem;margin-bottom:1.3rem;border-bottom:2px solid #815443;padding-bottom:1rem;color:#815443}
+.report-print-header img{width:40px;height:40px;flex:none}
+.report-print-header strong{font:400 1.8rem/1.2 var(--editorial)}
+#office #report-document h3{margin:.8rem 0;color:#815443}
+#report-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.report-group{border:1px solid var(--office-border);border-radius:8px;padding:.9rem;min-width:0;overflow-wrap:anywhere}
+.report-group dl{display:grid;gap:.25rem}.report-group dl div{display:flex;align-items:center;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--office-border);padding:.35rem 0}
+#office .report-group dt{font:400 .9rem/1.3 var(--sans)}#office .report-group dd{font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:640px){#report-details{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  body.print-report{background:#fff!important;color:#272522!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-report>.header,body.print-report #notice,body.print-report #access,body.print-report #office>.office-sidebar,body.print-report #office>.office-main>:not(#reports),body.print-report #reports>:not(#report-document){display:none!important}
+  body.print-report main.frame,body.print-report #office,body.print-report #office>.office-main,body.print-report #reports,body.print-report #report-document{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+  body.print-report #report-document{font-size:11pt;line-height:1.4}
+  body.print-report #report-document .office-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+  body.print-report #report-document .kpi{padding:.6rem;break-inside:avoid}
+  body.print-report #report-document .kpi strong{font-size:1.3rem}
+  body.print-report #report-details{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.print-report #report-document .report-group{break-inside:avoid}
+}
+
+/* Office navigation and private management views */
+#office .office-sidebar nav{display:flex;flex-direction:column;gap:.3rem;min-width:0}
+#office .office-nav-group{margin:0;padding:.15rem 0;border:0;color:#e7e4e0}
+#office .office-nav-group summary{cursor:pointer;font-size:.72rem;letter-spacing:.065em;text-transform:uppercase;color:#bdb8b4;padding:.65rem .55rem;list-style:revert}
+#office .office-nav-group button{width:100%;margin:.08rem 0;text-align:left}
+#office .office-sidebar{overflow-y:auto}
+.management-table{overflow-x:auto}
+.management-table table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
+.management-table :is(td,th){padding:.75rem;text-align:left;border-bottom:1px solid #ddd4ca}
+.management-table th{font-weight:700}
+.management-table .negative{color:#a12626;font-weight:700}
+#pricing-result{margin-top:1.25rem}
+#pricing-form>button{margin-top:.8rem}
+#proposal-convert-panel{margin-top:1rem}
+@media(max-width:640px){#office .office-sidebar nav{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem}#office .office-sidebar{overflow:visible}}

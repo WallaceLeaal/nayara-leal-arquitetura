@@ -1,4 +1,4 @@
-import {emailPattern} from "./recovery.mjs";
+import {emailPattern} from "./input-policy.mjs";
 
 export const stages={novo:"Novo contato",atendimento:"Em atendimento",reuniao:"Reunião agendada",proposta:"Proposta enviada",negociacao:"Em negociação",fechado:"Contrato fechado",perdido:"Perdido"};
 const sources=["instagram","whatsapp","indicacao","site","outro","nao-informado"];
@@ -28,7 +28,7 @@ function field(input,key,max){
 function dateValid(value){
   return !value||(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>="1900-01-01"&&value<="2100-12-31"&&!Number.isNaN(Date.parse(value))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value);
 }
-function contactFields(input){
+export function contactFields(input){
   const name=field(input,"name",110),email=field(input,"email",254).toLowerCase(),phone=field(input,"phone",30);
   const city=field(input,"city",100),state=field(input,"state",2),project=field(input,"project",150);
   const source=field(input,"source",20),stage=field(input,"stage",20),next=field(input,"next_contact",10),value=input.value_cents??null;
@@ -42,6 +42,7 @@ function contactFields(input){
 export async function crmAction({route,post,request,url,actor,sql,list,db,now,json,fail}){
   if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito ao CRM.",403);
   if(!post){
+    if(route==="crm-pendencias")return json({newSite:(await sql("SELECT COUNT(*) AS n FROM crm_contacts WHERE source=\'site\' AND stage=\'novo\'").first()).n});
     if(route==="crm")return json({contacts:await list("SELECT * FROM crm_contacts ORDER BY updated_at DESC,id LIMIT 1000")});
     if(route==="crm-historico"){
       const id=url.searchParams.get("id")||"";

@@ -1,0 +1,54 @@
+name: Auditoria de experiência
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Preparar prévia descartável
+        working-directory: site
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/nayara-audit-tools" --no-fund --no-audit lighthouse@13.9.0
+      - name: Medir páginas no celular e desktop
+        working-directory: site
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(node -e 'console.log(require("@playwright/test").chromium.executablePath())')"
+          node free/audit-server.mjs > "$RUNNER_TEMP/audit-server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/audit-server.log"' EXIT
+          for i in {1..40}; do
+            if grep -q AUDIT_READY "$RUNNER_TEMP/audit-server.log"; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then exit 1; fi
+            sleep 1
+          done
+          grep -q AUDIT_READY "$RUNNER_TEMP/audit-server.log"
+          mkdir -p audit-reports
+          pages=("inicio|/" "portfolio|/portfolio" "projeto-estatico|/portfolio/casa-terrea" "projeto-dinamico|/projeto?id=1" "orcamento|/orcamento" "acesso|/area")
+          for page in "${pages[@]}"; do
+            name="${page%%|*}"
+            path="${page#*|}"
+            for device in mobile desktop; do
+              flags=()
+              if [[ "$device" == desktop ]]; then flags+=(--preset=desktop); fi
+              "$RUNNER_TEMP/nayara-audit-tools/node_modules/.bin/lighthouse" "http://127.0.0.1:8791$path" "${flags[@]}" --quiet --no-enable-error-reporting --chrome-flags="--headless --no-sandbox" --only-categories=performance,accessibility,best-practices --output=json --output=html --output-path="audit-reports/$name-$device"
+            done
+          done
+          node free/audit-summary.mjs audit-reports
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-lighthouse
+          path: site/audit-reports/
+          if-no-files-found: warn

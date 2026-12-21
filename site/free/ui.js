@@ -12,9 +12,8 @@ document.addEventListener("keydown", e => {
     toggle.focus();
   }
 });
-const dialog = document.querySelector("dialog");
-if (dialog && dialog.showModal) {
-  const photos = [...document.querySelectorAll(".zoom")];
+function wireGallery(dialog,photos) {
+  if(!dialog?.showModal||!photos.length)return;
   let index = 0;
   const show = n => {
     index = (n + photos.length) % photos.length;
@@ -39,26 +38,38 @@ if (dialog && dialog.showModal) {
     if (e.key === "ArrowLeft") show(index-1);
   };
 }
+wireGallery(document.querySelector("dialog"),[...document.querySelectorAll(".zoom")]);
 
+let setHeroHighlights=()=>{},setDefaultBanner=()=>{};
 const slides=document.querySelector(".slides");
 if(slides){
   const photo=document.querySelector(".hero-image img");
   const source=document.querySelector(".hero-image source");
   const mobile=source.srcset;
-  const choices=[[photo.src,photo.alt],...JSON.parse(slides.dataset.photos)];
-  let i=0;
+  let choices=[[photo.src,photo.alt,mobile],...JSON.parse(slides.dataset.photos)];
+  let i=0,hasHighlights=false;
   function step(d){
     i=(i+d+choices.length)%choices.length;
-    source.srcset=i?choices[i][0]:mobile;
+    source.srcset=choices[i][2]||choices[i][0];
     photo.src=choices[i][0];
     photo.alt=choices[i][1];
-    slides.querySelector("span").textContent="0"+(i+1)+" / 0"+choices.length;
+    slides.querySelector("span").textContent=String(i+1).padStart(2,"0")+" / "+String(choices.length).padStart(2,"0");
     if(d && !matchMedia("(prefers-reduced-motion: reduce)").matches) photo.animate([{opacity:.55},{opacity:1}],{duration:500});
   }
   slides.hidden=choices.length<2;
   slides.firstElementChild.onclick=()=>step(-1);
   slides.lastElementChild.onclick=()=>step(1);
   step(0);
+  setHeroHighlights=hero=>{
+    if(!Array.isArray(hero)||!hero.length)return;
+    hasHighlights=true;
+    choices=hero.map(h=>["/api/foto/"+h.photo,h.alt,"/api/foto/"+h.photo+"?mini=1"]);
+    i=0;slides.hidden=choices.length<2;step(0);
+  };
+  setDefaultBanner=media=>{
+    if(hasHighlights)return;
+    choices=[["/api/site-imagem/banner",media.alt]];i=0;slides.hidden=true;step(0);
+  };
 }
 if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
   const observer=new IntersectionObserver(entries=>entries.forEach(e=>{
@@ -115,12 +126,43 @@ function element(tag,value){
   el.textContent=value;
   return el;
 }
+const categoryLabels=new Map([["residencial","Residencial"],["comercial","Comercial"],["interiores","Interiores"],["outros","Outros"]]);
+const filterGroup=document.querySelector(".portfolio-filters");
+let activeCategory="todos";
+function updateProjectFilter(){
+  const grid=document.querySelector(".project-grid");
+  if(!grid) return;
+  const projects=[...grid.querySelectorAll(".project")];
+  const empty=grid.nextElementSibling;
+  if(empty?.classList.contains("project-empty")) empty.hidden=projects.length>0 || !!filterGroup;
+  if(!filterGroup)return;
+  let visible=0;
+  for(const item of projects){
+    item.hidden=activeCategory!=="todos" && (item.dataset.category||"outros")!==activeCategory;
+    if(!item.hidden)visible++;
+  }
+  const status=document.querySelector(".filter-status");
+  status.hidden=false;
+  status.textContent=visible ? visible+(visible===1?" projeto":" projetos") : activeCategory==="todos" ? "O portfólio está em preparação." : "Nenhum projeto nesta categoria.";
+}
+if(filterGroup){
+  filterGroup.hidden=false;
+  for(const button of filterGroup.querySelectorAll("button")){
+    button.onclick=()=>{
+      activeCategory=button.dataset.filter;
+      for(const choice of filterGroup.querySelectorAll("button")) choice.setAttribute("aria-pressed",String(button===choice));
+      updateProjectFilter();
+    };
+  }
+  updateProjectFilter();
+}
 async function catalogue(){
   const grid=document.querySelector(".project-grid"),partners=document.querySelector("#partners");
   if(!grid && !partners) return;
   const response=await fetch("/api/acervo",{credentials:"omit"});
   if(!response.ok) return;
-  const {entries,photos}=await response.json();
+  const {entries,photos,hero}=await response.json();
+  setHeroHighlights(hero);
   for(const item of entries){
     const box=document.createElement("article");
     box.append(element("h3",item.title),element("p",item.detail));
@@ -133,42 +175,125 @@ async function catalogue(){
       partners.hidden=false;
       partners.querySelector("div").append(box);
     } else if(item.kind==="projeto" && grid){
+      if(document.querySelector("#projetos") && item.featured===0)continue;
       const gallery=photos.filter(f=>f.entry===item.id);
       if(!gallery.length) continue;
-      const trigger=element("button",item.title);
+      const trigger=document.createElement("a");
+      trigger.href="/projeto?id="+encodeURIComponent(item.id);
+      const category=categoryLabels.has(item.category)?item.category:"outros";
+      trigger.dataset.category=category;
+      const caption=document.createElement("span");caption.className="remote-caption";
+      const label=element("span",categoryLabels.get(category));label.className="remote-category";
+      caption.append(label,element("span",item.title));
       const cover=new Image();
       cover.alt=gallery[0].alt;
       cover.src="/api/foto/"+gallery[0].id+"?mini=1";
       cover.decoding="async";
       cover.loading="lazy";
-      trigger.prepend(cover);
+      trigger.append(cover,caption);
       trigger.className="project remote";
       grid.prepend(trigger);
-      const modal=document.createElement("dialog");
-      const close=element("button","Fechar");
-      close.className="close";
-      close.onclick=()=>modal.close();
-      modal.setAttribute("aria-label",item.title);
-      modal.append(close,box);
-      document.body.append(modal);
-      trigger.onclick=()=>{
-        if(!modal.querySelector("img")) for(const f of gallery){
-          const img=new Image();
-          img.loading="lazy";
-          img.decoding="async";
-          img.src="/api/foto/"+f.id;
-          img.alt=f.alt;
-          const enlarge=element("a","Abrir imagem em alta resolução ↗");
-          enlarge.href=img.src;
-          enlarge.target="_blank";
-          enlarge.rel="noopener noreferrer";
-          enlarge.className="remote-photo-link";
-          enlarge.setAttribute("aria-label","Abrir em alta resolução: "+f.alt);
-          modal.append(img,enlarge);
-        }
-        modal.showModal();
-      };
+
+    }
+  }
+  updateProjectFilter();
+}
+catalogue().catch(()=>{});
+async function siteContent(){
+  const response=await fetch("/api/site-conteudo",{credentials:"omit"});
+  if(!response.ok)return;
+  const {content,media}=await response.json();
+  const selectors={headline:"#hero-title",intro:".hero-content>p",about1:".about-copy>p:not(.label):nth-of-type(2)",about2:".about-copy>p:not(.label):nth-of-type(3)",quote:".about-copy blockquote"};
+  for(let i=1;i<=4;i++){
+    selectors["service"+i+"title"]=".service-list>div:nth-child("+i+") dt";
+    selectors["service"+i+"text"]=".service-list>div:nth-child("+i+") dd";
+  }
+  for(const [key,selector] of Object.entries(selectors)){
+    const el=document.querySelector(selector);if(el&&content[key])el.textContent=content[key];
+  }
+  if(content.whatsapp)for(const a of document.querySelectorAll('[data-contact="whatsapp"]')){
+    a.href="https://wa.me/"+content.whatsapp+"?text="+encodeURIComponent("Olá, Nayara! Gostaria de conversar sobre um projeto.");a.hidden=false;
+  }
+  if(content.instagram)for(const a of document.querySelectorAll('[data-contact^="instagram"]')){
+    a.href="https://www.instagram.com/"+encodeURIComponent(content.instagram)+"/";
+    if(a.dataset.contact==="instagram-footer")a.textContent="@"+content.instagram;
+  }
+  if(content.email)for(const a of document.querySelectorAll('[data-contact="email"]')){
+    a.href="mailto:"+encodeURIComponent(content.email).replace("%40","@");a.hidden=false;
+  }
+  for(const m of media){
+    if(m.slot==="banner")setDefaultBanner(m);
+    if(m.slot==="portrait"){
+      const img=document.querySelector(".portrait img");if(img){img.src="/api/site-imagem/portrait";img.alt=m.alt;}
+    }
+    if(m.slot==="logo")for(const brand of document.querySelectorAll(".brand")){
+      const logo=new Image();logo.src="/api/site-imagem/logo";logo.alt="Nayara Leal Arquitetura e Interiores";logo.className="site-logo";
+      logo.onload=()=>brand.replaceChildren(logo);
     }
   }
 }
-catalogue().catch(()=>{});
+siteContent().catch(()=>{});
+
+async function publicProject(){
+  const root=document.querySelector("#public-project");
+  if(!root)return;
+  const status=document.querySelector("#public-status");
+  try{
+    const id=new URLSearchParams(location.search).get("id")||"";
+    if(!/^[1-9]\d*$/.test(id))throw Error("Projeto indisponível.");
+    const response=await fetch("/api/projeto/"+id,{credentials:"omit"});
+    if(!response.ok)throw Error("Projeto indisponível.");
+    const {project,photos}=await response.json();
+    document.title=project.title+" | Nayara Leal";
+    document.querySelector("#public-title").textContent=project.title;
+    document.querySelector("#public-category").textContent=categoryLabels.get(project.category)||"Outros";
+    document.querySelector("#public-description").textContent=project.detail;
+    const quote=document.querySelector("#public-quote");
+    quote.href="/orcamento?projeto="+encodeURIComponent(project.title);quote.hidden=false;
+    const gallery=document.querySelector("#public-gallery");
+    for(const [i,f] of photos.entries()){
+      const a=document.createElement("a");a.className="zoom";a.href="/api/foto/"+f.id;a.setAttribute("aria-label","Ampliar foto: "+f.alt);
+      const img=new Image();img.src=a.href+(i?"?mini=1":"");img.alt=f.alt;img.loading=i?"lazy":"eager";img.decoding="async";
+      a.append(img);gallery.append(a);
+    }
+    wireGallery(document.querySelector("dialog"),[...gallery.querySelectorAll(".zoom")]);
+    status.textContent=photos.length?"":"Nenhuma foto disponível.";
+  }catch{status.textContent="Este projeto não está disponível. Consulte nosso portfólio."}
+}
+publicProject();
+
+async function quoteForm(){
+  const form=document.querySelector("#quote-form");
+  if(!form)return;
+  const status=document.querySelector("#quote-status");
+  const setStatus=value=>status.textContent=value;
+  let widget;
+  try{
+    const response=await fetch("/api/orcamento",{credentials:"omit"});if(!response.ok)throw Error();
+    const settings=await response.json();if(!settings.ready)throw Error();
+    if(settings.siteKey){
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.onload=()=>window.turnstile.ready(resolve);script.onerror=reject;document.head.append(script);
+      });
+      widget=window.turnstile.render("#quote-challenge",{sitekey:settings.siteKey,action:"orcamento"});
+    }
+    form.elements.project.value=(new URLSearchParams(location.search).get("projeto")||"").slice(0,150);
+    form.hidden=false;setStatus("");
+  }catch{setStatus("Formulário indisponível no momento. Entre em contato pelo WhatsApp ou Instagram.");return}
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const submit=form.querySelector("button");submit.disabled=true;
+    try{
+      const body=Object.fromEntries(new FormData(form));body.consent=form.elements.consent.checked;
+      const headers={"Content-Type":"application/json"};
+      if(widget!==undefined){const token=window.turnstile.getResponse(widget);if(!token)throw Error("Conclua a verificação de segurança.");headers["X-Turnstile"]=token}
+      const response=await fetch("/api/orcamento",{method:"POST",credentials:"omit",headers,body:JSON.stringify(body)});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error||"Não foi possível enviar.");
+      form.reset();form.hidden=true;setStatus("Solicitação recebida. Obrigada! O escritório poderá entrar em contato pelos dados informados.");
+    }catch(error){setStatus(error.message||"Não foi possível enviar. Tente novamente.")}
+    finally{if(widget!==undefined)window.turnstile.reset(widget);submit.disabled=false}
+  };
+}
+quoteForm();

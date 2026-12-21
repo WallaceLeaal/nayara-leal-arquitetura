@@ -4,7 +4,7 @@
   --sand: #efe6db;
   --ink: #291f1c;
   --muted: #5d4a44;
-  --wine: #4a2024;
+  --wine: #815443;
   --line: #c8b7a9;
   --serif: Georgia, "Times New Roman", serif;
   --sans: system-ui, sans-serif;
@@ -119,7 +119,7 @@ blockquote { margin-top: 1.65rem; padding-left: 1.1rem; border-left: 2px solid v
 
 .method { padding-block: clamp(3.5rem, 8vw, 7rem); }
 .method-diagram svg { display: block; width: 100%; height: clamp(4.1rem, 10vw, 7.5rem); margin-block: 1.25rem .5rem; }
-.method-diagram path { fill: none; stroke: #815d53; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.method-diagram path { fill: none; stroke: var(--wine); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.75rem; margin: 0; padding: 0; list-style: none; }
 
 .portfolio { padding-block: 2rem clamp(3.75rem, 8vw, 7rem); border-top: 1px solid var(--line); }
@@ -176,7 +176,7 @@ blockquote { margin-top: 1.65rem; padding-left: 1.1rem; border-left: 2px solid v
   .portrait { width: min(100%, 22rem); }
   .service-list { grid-template-columns: 1fr; row-gap: 1.5rem; }
   .method-diagram svg { display: none; }
-  .steps { grid-template-columns: 1fr; gap: 1.35rem; margin-top: 1.5rem; border-left: 1px solid #815d53; padding-left: 1.1rem; }
+  .steps { grid-template-columns: 1fr; gap: 1.35rem; margin-top: 1.5rem; border-left: 1px solid var(--wine); padding-left: 1.1rem; }
   .project-grid { grid-template-columns: 1fr; }
   .project:first-child { grid-row: auto; }
   .project:first-child img { aspect-ratio: 3 / 2; }
