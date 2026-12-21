@@ -26,7 +26,7 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const url = "http://127.0.0.1:" + server.address().port;
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
 try {
-  for (const width of [360,768,1440]) {
+  for (const width of [360,390,768,1024,1440,1920]) {
     const page = await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"});
     page.setDefaultTimeout(5000);
     const errors = [];
@@ -51,7 +51,7 @@ try {
     assert.equal(await page.locator("html").getAttribute("lang"),"pt-BR");
     assert.equal(await page.locator(".method-diagram svg").isVisible(), width > 640, "O traço orgânico permanece visível em telas maiores");
     assert.deepEqual(await page.locator(".steps h3").allTextContents(),["Entender","Estruturar","Visualizar","Materializar"]);
-    assert.ok(await page.evaluate(() => Boolean(document.querySelector("#projetos").compareDocumentPosition(document.querySelector("#sobre")) & Node.DOCUMENT_POSITION_FOLLOWING)), "Projetos devem aparecer antes da apresentação");
+    assert.ok(await page.evaluate(() => ["#metodo","#sobre","#projetos"].every((id,i,ids)=>i===0||Boolean(document.querySelector(ids[i-1]).compareDocumentPosition(document.querySelector(id)) & Node.DOCUMENT_POSITION_FOLLOWING))), "Método, apresentação e projetos devem seguir a ordem editorial");
     assert.equal(await page.locator(".project img").first().evaluate(img=>getComputedStyle(img).objectFit),"contain");
     assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).getPropertyValue("--wine").trim()),"#815443");
     assert.equal(await page.locator('a[href^="https://wa.me/5511999990000"]').count(),1);
@@ -64,6 +64,8 @@ try {
     await check();
     if (process.env.SHOT) await page.screenshot({path:"../home-"+width+".png"});
     await page.locator("#nav").getByText("Projetos").click();
+    await page.waitForURL("**/#projetos");
+    await page.locator("#projetos .portfolio-link").click();
     await page.waitForURL("**/portfolio");
     await check();
     assert.equal(await page.locator(".project").count(),3);
@@ -83,6 +85,10 @@ try {
     await page.locator('article a[href^="/portfolio/"]').click();
     await page.waitForURL("**/portfolio/sobrado");
     assert.deepEqual(errors,[]);
+    await page.goto(url+"/area");
+    await page.evaluate(()=>document.fonts.ready);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow no acesso "+width);
+    assert.ok(await page.evaluate(()=>document.querySelector("#access .label").getBoundingClientRect().bottom < document.querySelector("#access-title").getBoundingClientRect().top),"O rótulo do acesso não sobrepõe o título "+width);
     await page.close();
     console.log("OK",width);
   }

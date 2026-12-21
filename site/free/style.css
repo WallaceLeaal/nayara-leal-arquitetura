@@ -471,3 +471,84 @@ body:not(.studio) blockquote{font-family:var(--editorial);font-style:italic;line
 #pricing-form>button{margin-top:.8rem}
 #proposal-convert-panel{margin-top:1rem}
 @media(max-width:640px){#office .office-sidebar nav{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem}#office .office-sidebar{overflow:visible}}
+
+/* Editorial v2 — public identity and accessible access form. */
+body:not(.studio) :is(h1,h2,h3,dt){line-height:1.18;letter-spacing:-.025em;overflow-wrap:break-word}
+body:not(.studio) .brand span,.studio .header .brand span{line-height:1.22}
+body:not(.studio) .brand small,.studio .header .brand small{line-height:1.5;margin-top:.2rem}
+body:not(.studio) .hero h1{font-size:clamp(2.65rem,5.8vw,6.3rem);letter-spacing:-.035em;line-height:1.13;max-width:15ch;text-wrap:balance}
+body:not(.studio) .hero-content{max-width:60rem}
+body:not(.studio) .hero-content p{max-width:39ch;line-height:1.65}
+body:not(.studio) .hero .button{min-height:48px}
+body:not(.studio) .method{padding-block:clamp(3rem,6vw,6rem)}
+body:not(.studio) .steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(1rem,2.4vw,2.5rem)}
+body:not(.studio) .steps li{min-width:0}
+body:not(.studio) .method h2{max-width:23ch}
+body:not(.studio) .about{padding-block:clamp(3rem,6vw,6rem)}
+body:not(.studio) .about-copy{min-width:0}
+body:not(.studio) .portrait{max-width:32rem;width:100%}
+body:not(.studio) .portfolio{border-top:1px solid var(--line)}
+body:not(.studio) .project{min-width:0;display:block}
+body:not(.studio) .project img{width:100%;height:auto;object-fit:contain}
+body:not(.studio) .project figcaption,body:not(.studio) .project.remote{line-height:1.35;overflow-wrap:anywhere}
+body:not(.studio) .contact-inner{align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,.6fr);gap:clamp(1.8rem,5vw,5rem)}
+body:not(.studio) .contact h2{font-size:clamp(2.65rem,5.5vw,6rem);line-height:1.14;max-width:16ch}
+body:not(.studio) .contact h2 em{display:inline}
+body:not(.studio) .contact-copy{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1.25rem;min-width:0}
+body:not(.studio) .contact-copy p{flex-basis:100%;max-width:44ch;margin:0 0 .65rem}
+body:not(.studio) .contact-copy .button{margin:0;max-width:100%;white-space:normal}
+body:not(.studio) .contact-copy .button[data-contact]{background:transparent;color:inherit;border:0;border-bottom:1px solid #e0c9b7;padding:.6rem .15rem;font-weight:400;justify-content:flex-start}
+body:not(.studio) .contact-copy .button[data-contact]:hover{background:transparent;text-decoration:underline;transform:none}
+body:not(.studio) .contact-copy .button[href="/orcamento"]{padding-inline:1.6rem}
+body:not(.studio) .footer-inner{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);align-items:start;gap:2rem clamp(1rem,4vw,4rem);padding-block:2.5rem 1.5rem}
+body:not(.studio) .footer-identity .brand{display:inline-grid}
+body:not(.studio) .footer-identity p{font-size:.9rem;margin-top:1rem;color:#f0dfd2}
+body:not(.studio) .footer-nav,body:not(.studio) .footer-office{display:grid;gap:.35rem}
+body:not(.studio) .footer-nav a,body:not(.studio) .footer-office a,body:not(.studio) .footer-bottom a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;overflow-wrap:anywhere;width:fit-content}
+body:not(.studio) .footer a:hover{text-decoration:underline}
+body:not(.studio) .footer-bottom{grid-column:1/-1;border-top:1px solid #b89a8a;padding-top:1rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem 1.5rem;color:#f0dfd2;font-size:.82rem}
+body:not(.studio) .footer-bottom div{display:flex;flex-wrap:wrap;gap:0 1.5rem}
+body:not(.studio) .footer-bottom small{font-size:inherit}
+.studio #access{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:clamp(2rem,6vw,6rem);max-width:69rem;margin:auto}
+.studio #access>div{min-width:0}
+.studio #access .label{line-height:1.6;margin-bottom:.65rem;font-size:.79rem}
+.studio #access #access-title{font-size:clamp(2.4rem,4.15vw,4.35rem);line-height:1.2;letter-spacing:-.025em;overflow-wrap:break-word}
+.studio #access form{margin:1.35rem 0;gap:1rem}
+.studio #access label{gap:.35rem;line-height:1.5}
+.studio #access input{min-height:48px;line-height:1.4}
+.studio #access form button{min-height:48px}
+.studio #access>img{height:auto;aspect-ratio:4/5;max-height:70svh;object-fit:cover;object-position:50% 36%}
+.studio #access :is(#login-check,#recover-check){min-width:0;max-width:100%}
+@media(min-width:851px){
+  body:not(.studio) .hero{grid-template-columns:minmax(0,1fr);min-height:clamp(35rem,83svh,58rem);background:#32231e;align-items:center}
+  body:not(.studio) .hero-image{position:absolute;inset:0;z-index:0;grid-column:auto;grid-row:auto;width:100%;height:100%}
+  body:not(.studio) .hero-image img{object-position:50% 54%}
+  body:not(.studio) .hero::after{content:"";z-index:1;pointer-events:none;background:linear-gradient(90deg,#1b110ef2 0%,#1b110edb 28%,#1b110eae 49%,#1b110e30 78%,#1b110e13 100%),linear-gradient(0deg,#1b110e55,transparent 45%)}
+  body:not(.studio) .hero-content{position:relative;z-index:2;grid-column:1;grid-row:1;padding:clamp(3.2rem,6.5vw,7rem);max-width:min(68rem,85%)}
+  body:not(.studio) .slides{z-index:3;right:clamp(1.25rem,4vw,4rem);bottom:clamp(1.25rem,3vw,3rem)}
+}
+@media(min-width:1001px){
+  body:not(.studio) #projetos .project-grid:has(.project:nth-child(3)){grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}
+  body:not(.studio) #projetos .project-grid:has(.project:nth-child(3))>.project:first-child{grid-row:span 2}
+  body:not(.studio) #projetos .project-grid:has(.project:nth-child(3))>.project:first-child img{aspect-ratio:5/4}
+}
+@media(max-width:850px){
+  .studio #access{grid-template-columns:minmax(0,1fr);max-width:32rem}
+  .studio #access>img{display:none}
+  body:not(.studio) .contact-inner{grid-template-columns:minmax(0,1fr)}
+  body:not(.studio) .footer-inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  body:not(.studio) .footer-identity{grid-column:1/-1}
+}
+@media(max-width:640px){
+  body:not(.studio) .hero h1{font-size:clamp(2.3rem,9vw,3.9rem)}
+  body:not(.studio) .steps{grid-template-columns:minmax(0,1fr)}
+  body:not(.studio) .footer-inner{grid-template-columns:minmax(0,1fr);gap:1.4rem}
+  body:not(.studio) .contact-copy .button[data-contact]{width:auto}
+  body:not(.studio) .contact h2{font-size:clamp(2.4rem,9vw,3.6rem)}
+  .studio main.frame{padding-block:1.75rem}
+  .studio #access #access-title{font-size:clamp(2.25rem,9vw,3.3rem)}
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.studio) .project img{transition:filter .25s ease}
+  body:not(.studio) .project:hover img{transform:none;filter:brightness(.94)}
+}

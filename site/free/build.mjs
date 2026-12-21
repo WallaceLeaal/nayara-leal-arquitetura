@@ -70,11 +70,11 @@ if (process.argv.includes("--mysql")) {
 await save("style.css",await read("app/globals.css") + "\n" + await read("free/style.css"));
 await copyFile("free/ui.js",output+"/ui.js");
 const brand = '<a class="brand" href="/"><span>Nayara Leal</span><small>Arquitetura e Interiores</small></a>';
-const contact = `<section class="contact" id="contato"><div class="frame contact-inner"><h2>Faça seu <em>orçamento.</em></h2>
-<div><p>Conte em que etapa você está e o que gostaria de construir ou transformar.</p>
+const contact = `<section class="contact" id="contato"><div class="frame contact-inner"><h2>Todo espaço começa com <em>uma história.</em></h2>
+<div class="contact-copy"><p>Vamos desenhar a sua? Conte o que deseja construir ou transformar.</p>
 <a class="button button-light" href="/orcamento">Solicitar orçamento</a>
-${whatsapp ? `<a data-contact="whatsapp" class="button button-light" href="${whatsapp}">Conversar pelo WhatsApp</a>` : '<a data-contact="whatsapp" class="button button-light" hidden>Conversar pelo WhatsApp</a>'}
-<a data-contact="instagram" class="button button-light" href="${instagram}">Conversar pelo Instagram</a><a data-contact="email" class="button button-light" hidden>Enviar e-mail</a></div></div></section>`;
+${whatsapp ? `<a data-contact="whatsapp" class="button button-light" href="${whatsapp}">WhatsApp</a>` : '<a data-contact="whatsapp" class="button button-light" hidden>WhatsApp</a>'}
+<a data-contact="instagram" class="button button-light" href="${instagram}">Instagram</a><a data-contact="email" class="button button-light" hidden>Enviar e-mail</a></div></div></section>`;
 const routes = [];
 async function page(path,title,description,body,image="/images/fachada.webp") {
   const url = origin + path;
@@ -92,8 +92,8 @@ ${index ? `<link rel="canonical" href="${url}"><meta property="og:url" content="
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css"><script src="/ui.js" defer></script></head>
 <body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="header">${brand}
 <button class="menu-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#servicos">Serviços</a><a href="/#metodo">Método</a><a href="/portfolio">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
-${body}${path==="/orcamento"?contact.replace('<a class="button button-light" href="/orcamento">Solicitar orçamento</a>',""):contact}</main><footer class="footer"><div class="frame footer-inner">${brand}<a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/area">Área da Nayara</a><a data-contact="instagram-footer" href="${instagram}">@arquitetanayaraleal</a></div></footer></body></html>`);
+<nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#servicos">Serviços</a><a href="/#metodo">Método</a><a href="/#projetos">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
+${body}${path==="/orcamento"?contact.replace('<a class="button button-light" href="/orcamento">Solicitar orçamento</a>',""):contact}</main><footer class="footer"><div class="frame footer-inner"><div class="footer-identity">${brand}<p>Porto Ferreira · São Paulo</p></div><nav class="footer-nav" aria-label="Navegação do rodapé"><a href="/#sobre">Sobre</a><a href="/#metodo">Método</a><a href="/portfolio">Portfólio completo</a><a href="/#servicos">Serviços</a></nav><div class="footer-office"><a data-contact="instagram-footer" href="${instagram}">@arquitetanayaraleal</a><a href="/area">Área do escritório ↗</a></div><div class="footer-bottom"><small>© ${new Date().getFullYear()} Nayara Leal Arquitetura e Interiores</small><div><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></div></div></div></footer></body></html>`);
 }
 function img(f,i,grid=false) {
   return `<img width="${f.width}" height="${f.height}" src="${f.src}" srcset="${f.width>f.smallWidth?`${f.small} ${f.smallWidth}w, `:""}${f.src} ${f.width}w" sizes="${grid?"(max-width:640px) 95vw, (max-width:1000px) 45vw, 29vw":"(max-width:640px) 95vw, 82vw"}" alt="${f.alt}" loading="${i ? "lazy":"eager"}" decoding="async">`;
@@ -109,7 +109,7 @@ const home = await read("free/home.html");
 const place = await read("free/place.html");
 for (const file of ["area.html","area.js"]) await copyFile("free/"+file,output+"/"+file);
 await save("_routes.json",JSON.stringify({version:1,include:["/api/*"],exclude:[]}));
-const featured = `<section class="portfolio frame" id="projetos"><div class="portfolio-heading"><h2>Projetos selecionados</h2></div>${grid(projects.slice(0,3))}<a class="portfolio-link" href="/portfolio">Ver portfólio ↗</a></section>`;
+const featured = `<section class="portfolio frame" id="projetos" tabindex="-1"><div class="portfolio-heading"><h2>Projetos selecionados</h2></div>${grid(projects.slice(0,3))}<a class="portfolio-link" href="/portfolio">Ver portfólio ↗</a></section>`;
 if (!home.includes("<!-- featured-portfolio -->")) throw Error("Posição do portfólio ausente.");
 await page("/","Nayara Leal | Arquitetura e Interiores",desc, home.replace('class="slides"','class="slides" data-photos="'+escape(JSON.stringify(projects.slice(0,3).map(p=>[p.photos[0].src,p.photos[0].alt])))+'"').replace("<!-- featured-portfolio -->",featured)+place);
 const start = '<main id="conteudo"><section class="frame portfolio-page">';

@@ -78,6 +78,17 @@ if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObser
     e.target.animate([{opacity:.15,transform:"translateY(20px)"},{opacity:1,transform:"none"}],{duration:620,easing:"ease-out"});
   }));
   document.querySelectorAll(".portrait,.service-list>div,.steps li,.project,.location,.solar svg").forEach(el=>observer.observe(el));
+  const methodPath=document.querySelector(".method-diagram path");
+  if(methodPath && typeof methodPath.animate==="function"){
+    const trace=new IntersectionObserver(entries=>{
+      if(!entries.some(e=>e.isIntersecting))return;
+      trace.disconnect();
+      if(!methodPath.getBoundingClientRect().width)return;
+      const length=methodPath.getTotalLength();
+      methodPath.animate([{strokeDasharray:String(length),strokeDashoffset:String(length)},{strokeDasharray:String(length),strokeDashoffset:"0"}],{duration:1250,easing:"ease-in-out"});
+    },{threshold:.15});
+    trace.observe(methodPath.closest(".method-diagram"));
+  }
 }
 const angle=document.querySelector("#angle");
 if(angle){
