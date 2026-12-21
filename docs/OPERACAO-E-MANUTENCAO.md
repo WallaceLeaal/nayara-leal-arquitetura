@@ -30,6 +30,8 @@ O código atual impõe limites de 2.000 lançamentos financeiros, 500 obras e 50
 
 ## Backup e recuperação
 
+O utilitário de criptografia, verificação e extração local está documentado em [BACKUP-D1.md](BACKUP-D1.md); automação diária e teste de importação no D1 remoto isolado continuam pendentes.
+
 1. Confirmar no Cloudflare a conta correta, o projeto e o identificador do D1 de produção. Não confundir com o ambiente local/prévia.
 2. Fazer exportação independente, por exemplo com Wrangler na pasta de configuração correta: `npx wrangler d1 export NOME_DO_BANCO --remote --output CAMINHO_PRIVADO_DO_BACKUP.sql`. Substituir os marcadores e guardar fora do repositório. Use uma conta autorizada. A exportação contém dados pessoais e financeiros; armazenar criptografada com acesso restrito. Não enviar por e-mail nem publicar no GitHub.
 3. Definir retenção de acordo com as necessidades do escritório e privacidade; como meta inicial, backup diário com retenção de 30 dias e cópias mensais revisadas. Automatização e armazenamento ainda precisam ser configurados. Guardar chaves de recuperação separadamente.

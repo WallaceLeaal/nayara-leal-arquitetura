@@ -394,3 +394,5 @@ Teste isolado: `cd site && node --test tests/management.test.mjs`. Teste interat
 ### Manutenção e continuidade
 
 Consulte [docs/OPERACAO-E-MANUTENCAO.md](docs/OPERACAO-E-MANUTENCAO.md) para a rotina de revisão, critérios de publicação, capacidade, backups e recuperação. O Dependabot propõe atualizações após integração à branch padrão.
+
+Para exportar, criptografar e testar recuperação do D1, consulte [docs/BACKUP-D1.md](docs/BACKUP-D1.md). A ferramenta local não acessa a Cloudflare; exportação e armazenamento externo devem ser autorizados e configurados separadamente.
