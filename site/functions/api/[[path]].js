@@ -227,7 +227,7 @@ export async function onRequest({request,env,waitUntil}) {
         UNION ALL
         SELECT 'appointment',id,title,day,'',1 FROM office_appointments WHERE done=0 AND day<=?
       ) SELECT kind,id,title,due,target,COUNT(*) OVER() AS total FROM pending ORDER BY CASE WHEN due<>'' AND due<? THEN 0 WHEN kind='lead' THEN 1 ELSE 2 END,due,priority,id LIMIT 50`,until,until,until,until,until,today);
-      return json({total:rows[0]?.total||0,items:rows.map(({total,...item})=>item)});
+      return json({total:rows[0]?.total||0,items:rows.map(({kind,id,title,due,target})=>({kind,id,title,due,target}))});
     }
     if(["propostas","propostas-salvar","propostas-excluir"].includes(route)){
       if(!["owner","architect"].includes(actor.role))return fail("Acesso restrito às propostas.",403);

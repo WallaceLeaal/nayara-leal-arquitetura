@@ -12,6 +12,8 @@ const instagram = "https://www.instagram.com/arquitetanayaraleal/";
 const whatsapp = phone ? "https://wa.me/" + phone + "?text=" + encodeURIComponent("Olá, Nayara! Gostaria de conversar sobre um projeto.") : "";
 const escape = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const preview = process.argv.includes("--preview");
+const staging = process.env.CF_PAGES_BRANCH === "homologacao" ||
+  [origin, process.env.CF_PAGES_URL].some(url => /^https:\/\/(?:[\w-]+\.)?nayara-leal-homologacao\.pages\.dev\/?$/i.test(url || ""));
 const output = preview ? "out/preview" : "out/pages";
 const save = (name, data) => writeFile(output + "/" + name, data);
 await rm(output, { recursive: true, force: true });
@@ -76,7 +78,7 @@ ${whatsapp ? `<a data-contact="whatsapp" class="button button-light" href="${wha
 const routes = [];
 async function page(path,title,description,body,image="/images/fachada.webp") {
   const url = origin + path;
-  const index = config.indexable && origin && !preview && !["/404","/projeto","/orcamento"].includes(path);
+  const index = config.indexable && origin && !preview && !staging && !["/404","/projeto","/orcamento"].includes(path);
   if (index) routes.push(url);
   const data = { "@context":"https://schema.org", "@type":"ProfessionalService",name:"Nayara Leal Arquitetura e Interiores",
     areaServed:"Porto Ferreira, SP",url:origin || undefined,sameAs:[instagram],image:origin ? origin + "/images/fachada.webp" : undefined,
@@ -152,7 +154,7 @@ await page("/404","Página não encontrada | Nayara Leal",desc,start+'<h1>Págin
 await save("robots.txt",routes.length ? "User-agent: *\nAllow: /\nSitemap: "+origin+"/sitemap.xml\n":"User-agent: *\nDisallow: /\n");
 if(routes.length) await save("sitemap.xml",'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+routes.map(url=>"<url><loc>"+url+"</loc></url>").join("")+"</urlset>");
 await save("_headers",`/*
-  X-Content-Type-Options: nosniff
+${routes.length ? "" : "  X-Robots-Tag: noindex, nofollow\n"}  X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=()

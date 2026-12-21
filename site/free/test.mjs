@@ -13,7 +13,7 @@ import { extname } from "node:path";
 const env = {...process.env, SITE_URL:"https://teste.example.org",WHATSAPP:"5511999990000"};
 execFileSync(process.execPath,["free/build.mjs","--preview"],{env});
 const root = "out/preview";
-const assets = await readdir(root,{recursive:true});
+const assets = (await readdir(root,{recursive:true})).map(path=>path.replaceAll("\\","/"));
 const server = createServer(async (req,res) => {
   if(req.url.startsWith("/api/")) return handle(req,res);
   let file = new URL(req.url,"http://localhost").pathname.slice(1) || "index.html";
@@ -434,7 +434,15 @@ for (const path of ["privacidade","termos"]) {
   assert.ok(files.includes(path+".html"));
 }
 if (settings.whatsapp && !process.env.WHATSAPP) assert.ok(home.includes("https://wa.me/"+settings.whatsapp+"?"));
-if (process.env.SITE_URL && settings.indexable) {
+if (process.env.CF_PAGES_BRANCH === "homologacao" ||
+    [process.env.SITE_URL,process.env.CF_PAGES_URL].some(url=>url?.includes("nayara-leal-homologacao.pages.dev"))) {
+  assert.ok(!files.includes("sitemap.xml"));
+  assert.match(await readFile("out/pages/robots.txt","utf8"),/^Disallow: \/$/m);
+  assert.match(await readFile("out/pages/_headers","utf8"),/X-Robots-Tag: noindex/);
+  for (const file of files.filter(name=>name.endsWith(".html"))) {
+    assert.match(await readFile("out/pages/"+file,"utf8"),/<meta name="robots" content="noindex[",]/);
+  }
+} else if (process.env.SITE_URL && settings.indexable) {
   assert.ok(home.includes('rel="canonical"'));
   assert.ok((await readFile("out/pages/sitemap.xml","utf8")).includes(process.env.SITE_URL + "/portfolio"));
 }
