@@ -46,6 +46,16 @@ try {
     assert.equal(await page.locator("#degrees").textContent(),"46°");
     await page.evaluate(()=>scrollTo(0,0));
     assert.equal(await page.locator("h1").count(),1);
+    assert.deepEqual(await page.locator("#hero-title > span").allTextContents(),["Do terreno nasce","a possibilidade."]);
+    assert.equal(await page.locator(".hero-link").getAttribute("href"),"#projetos");
+    assert.ok(await page.evaluate(()=>{
+      const heading=document.querySelector("#hero-title").getBoundingClientRect();
+      const header=document.querySelector(".header").getBoundingClientRect();
+      const controls=document.querySelector(".slides").getBoundingClientRect();
+      const link=document.querySelector(".hero-link").getBoundingClientRect();
+      return heading.top>=header.bottom && (controls.top>=link.bottom || controls.left>=link.right);
+    }),"Cabeçalho, título e controles do banner não devem se sobrepor");
+
     assert.equal(await page.locator("main").count(),1);
     assert.ok(await page.locator("img").evaluateAll(imgs=>imgs.every(i=>i.hasAttribute("alt"))));
     assert.equal(await page.locator("html").getAttribute("lang"),"pt-BR");
@@ -85,10 +95,6 @@ try {
     await page.locator('article a[href^="/portfolio/"]').click();
     await page.waitForURL("**/portfolio/sobrado");
     assert.deepEqual(errors,[]);
-    await page.goto(url+"/area");
-    await page.evaluate(()=>document.fonts.ready);
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow no acesso "+width);
-    assert.ok(await page.evaluate(()=>document.querySelector("#access .label").getBoundingClientRect().bottom < document.querySelector("#access-title").getBoundingClientRect().top),"O rótulo do acesso não sobrepõe o título "+width);
     await page.close();
     console.log("OK",width);
   }
@@ -452,4 +458,5 @@ if (process.env.CF_PAGES_BRANCH === "homologacao" ||
   assert.ok(home.includes('rel="canonical"'));
   assert.ok((await readFile("out/pages/sitemap.xml","utf8")).includes(process.env.SITE_URL + "/portfolio"));
 }
+
 

@@ -220,7 +220,15 @@ async function siteContent(){
     selectors["service"+i+"text"]=".service-list>div:nth-child("+i+") dd";
   }
   for(const [key,selector] of Object.entries(selectors)){
-    const el=document.querySelector(selector);if(el&&content[key])el.textContent=content[key];
+    const el=document.querySelector(selector);
+    if(!el||!content[key])continue;
+    // Preserve the approved two-line composition only for the original title.
+    // Custom CMS copy stays editable and uses natural wrapping.
+    if(key==="headline" && el.classList.contains("hero-title-composed")){
+      if(content[key].trim().replace(/\s+/g," ")===el.textContent.trim().replace(/\s+/g," "))continue;
+      el.classList.remove("hero-title-composed");
+    }
+    el.textContent=content[key];
   }
   if(content.whatsapp)for(const a of document.querySelectorAll('[data-contact="whatsapp"]')){
     a.href="https://wa.me/"+content.whatsapp+"?text="+encodeURIComponent("Olá, Nayara! Gostaria de conversar sobre um projeto.");a.hidden=false;
@@ -308,3 +316,4 @@ async function quoteForm(){
   };
 }
 quoteForm();
+

@@ -90,9 +90,9 @@ ${index ? `<link rel="canonical" href="${url}"><meta property="og:url" content="
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
 <script type="application/ld+json">${JSON.stringify(data)}</script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css"><script src="/ui.js" defer></script></head>
-<body><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="header">${brand}
+<body${path==="/" ? ' class="home-editorial"' : ""}><a class="skip" href="#conteudo">Ir para o conteúdo</a><header class="header">${brand}
 <button class="menu-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#servicos">Serviços</a><a href="/#metodo">Método</a><a href="/#projetos">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
+<nav id="nav" aria-label="Navegação principal"><a href="/#sobre">Sobre</a><a href="/#projetos">Projetos</a><a class="nav-contact" href="#contato">Contato</a></nav></header>
 ${body}${path==="/orcamento"?contact.replace('<a class="button button-light" href="/orcamento">Solicitar orçamento</a>',""):contact}</main><footer class="footer"><div class="frame footer-inner"><div class="footer-identity">${brand}<p>Porto Ferreira · São Paulo</p></div><nav class="footer-nav" aria-label="Navegação do rodapé"><a href="/#sobre">Sobre</a><a href="/#metodo">Método</a><a href="/portfolio">Portfólio completo</a><a href="/#servicos">Serviços</a></nav><div class="footer-office"><a data-contact="instagram-footer" href="${instagram}">@arquitetanayaraleal</a><a href="/area">Área do escritório ↗</a></div><div class="footer-bottom"><small>© ${new Date().getFullYear()} Nayara Leal Arquitetura e Interiores</small><div><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></div></div></div></footer></body></html>`);
 }
 function img(f,i,grid=false) {
@@ -109,7 +109,7 @@ const home = await read("free/home.html");
 const place = await read("free/place.html");
 for (const file of ["area.html","area.js"]) await copyFile("free/"+file,output+"/"+file);
 await save("_routes.json",JSON.stringify({version:1,include:["/api/*"],exclude:[]}));
-const featured = `<section class="portfolio frame" id="projetos" tabindex="-1"><div class="portfolio-heading"><h2>Projetos selecionados</h2></div>${grid(projects.slice(0,3))}<a class="portfolio-link" href="/portfolio">Ver portfólio ↗</a></section>`;
+const featured = `<section class="portfolio frame" id="projetos" tabindex="-1"><div class="portfolio-heading"><h2>Projetos selecionados</h2></div>${grid(projects.slice(0,3))}<a class="portfolio-link" href="/portfolio">Ver portfólio completo ↗</a></section>`;
 if (!home.includes("<!-- featured-portfolio -->")) throw Error("Posição do portfólio ausente.");
 await page("/","Nayara Leal | Arquitetura e Interiores",desc, home.replace('class="slides"','class="slides" data-photos="'+escape(JSON.stringify(projects.slice(0,3).map(p=>[p.photos[0].src,p.photos[0].alt])))+'"').replace("<!-- featured-portfolio -->",featured)+place);
 const start = '<main id="conteudo"><section class="frame portfolio-page">';
@@ -160,3 +160,4 @@ ${routes.length ? "" : "  X-Robots-Tag: noindex, nofollow\n"}  X-Content-Type-Op
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 `);
 console.log(output,projects.length,"projetos",phone ? "WhatsApp ativo" : "sem WhatsApp");
+
