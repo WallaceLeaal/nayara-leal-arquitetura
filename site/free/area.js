@@ -1104,7 +1104,7 @@ let ops=null,workId=null,financeId=null;
 const workLabels={planejamento:"Planejamento","em-andamento":"Em andamento",pausada:"Pausada",concluida:"Concluída",arquivada:"Arquivada"};
 const dateLabel=value=>value?value.split("-").reverse().join("/"):"Sem data";
 function clearOperations(){
-  ops=null;workId=null;financeId=null;
+  ops=null;workId=null;financeId=null;$("finance-capacity").hidden=true;$("finance-capacity").textContent="";
   for(const item of ["work-list","task-list","work-kpis","finance-list","finance-kpis","operations-kpis"])$(item).replaceChildren();
   for(const form of ["work-form","task-form","finance-form"])$(form).reset();
   $("work-form").elements.client.replaceChildren(new Option("Sem vínculo",""));
@@ -1192,7 +1192,8 @@ function selectFinance(id){
 }
 function renderFinance(){
   const list=$("finance-list"),month=$("finance-month").value||crmDay().slice(0,7),filter=$("finance-filter").value,today=crmDay();list.replaceChildren();$("finance-save").disabled=!ops;
-  if(!ops){list.append(text("p","Não foi possível carregar lançamentos."));return}
+  if(!ops){$("finance-capacity").hidden=true;list.append(text("p","Não foi possível carregar lançamentos."));return}
+  const used=ops.entries.length;const capacity=$("finance-capacity");capacity.hidden=used<1600;capacity.textContent=used>=1600?`Atenção: ${format(used)} de 2.000 lançamentos cadastrados. Solicite ampliação da capacidade antes de chegar ao limite; não exclua o histórico para liberar espaço.`:"";
   const rows=ops.entries.filter(financeMatch);
   const due=rows.filter(e=>e.due_date.startsWith(month)),paid=rows.filter(e=>e.paid_date.startsWith(month));
   const total=(rows,kind)=>rows.filter(e=>e.kind===kind).reduce((sum,e)=>sum+e.amount_cents,0);
@@ -1233,7 +1234,7 @@ function financeMatch(e){
   return true;
 }
 function clearManagement(){
-  managementEpoch++;management=null;quoteForProposal=null;quotedPrice=null;
+  managementEpoch++;management=null;quoteForProposal=null;quotedPrice=null;setManagementLoading(true);
   for(const name of managementViews)$(name).hidden=true;
   for(const id of ["management-settings","planning-form","pricing-form","proposal-convert"])$(id).reset();
   for(const id of ["planning-table","planning-balance","pricing-result","contract-list"])$(id).replaceChildren();
@@ -1251,10 +1252,23 @@ function showManagement(next){
 async function loadManagement(){
   const epoch=++managementEpoch,session=data;
   if(!session||session.actor.role==="editor")return;
-  management=null;for(const id of ["management-settings","planning-form"])$(id).querySelector("button").disabled=true;
-  const result=await request("gestao");
-  if(epoch!==managementEpoch||data!==session)return;
-  management=result;renderManagement();
+  management=null;setManagementLoading(true);
+  try{
+    const result=await request("gestao");
+    if(epoch!==managementEpoch||data!==session)return;
+    management=result;renderManagement();setManagementLoading(false);
+  }catch(error){
+    if(epoch!==managementEpoch||data!==session)return;
+    for(const id of ["settings","planning","pricing","contracts"])$(id).setAttribute("aria-busy","false");
+    throw error;
+  }
+}
+function setManagementLoading(loading){
+  for(const id of ["settings","planning","pricing","contracts"])$(id).setAttribute("aria-busy",String(loading));
+  for(const id of ["management-settings","planning-form","pricing-form"]){
+    for(const field of $(id).querySelectorAll("input,select,textarea,button"))field.disabled=loading;
+  }
+  if(loading){quotedPrice=null;$("pricing-proposal").disabled=true;}
 }
 function renderManagement(){
   if(!management)return;
@@ -1266,7 +1280,6 @@ function renderManagement(){
     p.rate.value=decimal(c.hour_cents);p.margin.value=decimal(c.margin_bps);p.tax.value=decimal(c.tax_bps);
     $("pricing-result").replaceChildren();$("pricing-proposal").disabled=true;quotedPrice=null;
   }
-  $("management-settings").querySelector("button").disabled=false;$("planning-form").querySelector("button").disabled=false;
   if(!$("planning-form").elements.month.value)$("planning-form").elements.month.value=crmDay().slice(0,7);
   fillPlan();renderPlanning();
   const list=$("contract-list");list.replaceChildren();
@@ -1331,7 +1344,7 @@ $("derive-hour").onclick=()=>{
 };
 $("pricing-form").oninput=()=>{$("pricing-result").replaceChildren();$("pricing-proposal").disabled=true;quotedPrice=null};
 $("pricing-form").onsubmit=event=>{
-  event.preventDefault();const f=event.currentTarget.elements,cost=Math.round(asCents(f.rate.value)*Number(f.hours.value))+asCents(f.extra.value),margin=asCents(f.margin.value),tax=asCents(f.tax.value);
+  event.preventDefault();if(!management)return;const f=event.currentTarget.elements,cost=Math.round(asCents(f.rate.value)*Number(f.hours.value))+asCents(f.extra.value),margin=asCents(f.margin.value),tax=asCents(f.tax.value);
   if(!Number.isSafeInteger(cost)||cost<1||margin<0||tax<0||margin+tax>=10000){$("notice").textContent="Confira os custos e percentuais; margem e tributos devem somar menos de 100%.";return}
   const price=Math.ceil(cost*10000/(10000-margin-tax));
   if(!Number.isSafeInteger(price)||price>10000000000){$("notice").textContent="Valor acima do limite.";return}

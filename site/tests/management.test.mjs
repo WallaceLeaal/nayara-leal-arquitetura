@@ -42,6 +42,13 @@ test("gestão privada, configuração, planejamento e conversão única atômica
   sqlite.prepare("UPDATE office_proposals SET status='aceita'").run();
   assert.equal((await invoke("gestao-contratar",{...convert,total_cents:10002})).status,400);
   assert.equal((await invoke("gestao-contratar",convert,"editor")).status,403);
+  // Simulate a failed insert after creation of the work and contract.
+  sqlite.exec("CREATE TRIGGER simulate_failure BEFORE INSERT ON finance_entries BEGIN SELECT RAISE(ABORT,'simulated'); END");
+  assert.equal((await invoke("gestao-contratar",convert)).status,409);
+  for(const table of ["work_projects","management_contracts","finance_entries"]){
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM "+table).get().n,0);
+  }
+  sqlite.exec("DROP TRIGGER simulate_failure");
   assert.equal((await invoke("gestao-contratar",convert)).status,200);
   assert.equal((await invoke("gestao-contratar",convert)).status,409);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM work_projects").get().n,1);

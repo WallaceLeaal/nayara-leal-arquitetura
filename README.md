@@ -390,3 +390,7 @@ O menu do escritório agrupa Comercial, Projetos e operações, Financeiro, Site
 7. O PDF existente de propostas permanece disponível. O layout completo do PowerPoint e a importação de históricos dependem de revisão e confirmação das informações do escritório; não coloque planilhas de clientes no GitHub. Nenhum arquivo privado foi integrado aos dados de demonstração.
 
 Teste isolado: `cd site && node --test tests/management.test.mjs`. Teste interativo: na raiz, `npm run setup` (se necessário) e `npm run dev`; acesse `http://localhost:8790/area` usando o D1 local e as contas de teste existentes. Não use o banco de produção para testes.
+
+### Manutenção e continuidade
+
+Consulte [docs/OPERACAO-E-MANUTENCAO.md](docs/OPERACAO-E-MANUTENCAO.md) para a rotina de revisão, critérios de publicação, capacidade, backups e recuperação. O Dependabot propõe atualizações após integração à branch padrão.
